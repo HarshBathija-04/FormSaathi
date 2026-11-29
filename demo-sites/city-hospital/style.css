@@ -21,6 +21,6 @@ input[type=text], input[type=tel], input[type=number], input[type=date], select,
   width: 100%; font: inherit; padding: 10px 12px; border: 1.5px solid #b6c3d6; border-radius: 8px; background: #fff; }
 .hint { display: block; color: var(--muted); font-size: 14px; margin-top: 4px; }
 .insurance { border-left: 4px solid #90caf9; padding-left: 14px; }
-.fineprint { color: #94a3b8; font-size: 12px; }
+.fineprint { color: #64748b; font-size: 12px; }
 .ok { background: #e3f2fd; border: 2px solid var(--brand); border-radius: 12px; padding: 20px; }
 footer.site { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); margin-top: 32px; }
