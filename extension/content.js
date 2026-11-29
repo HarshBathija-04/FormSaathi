@@ -928,7 +928,7 @@
   .status.speaking .dot { background: #047857; } .status.thinking .dot { background: #7c3aed; }
   @keyframes blink { 50% { opacity: .25; } }
   .question { font-size: 21px; font-weight: 700; margin: 10px 0 6px; color: #0f172a; }
-  .heard { margin: 6px 0; padding: 8px 10px; background: #f8fafc; border-left: 4px solid #94a3b8; border-radius: 6px; font-size: 15px; color: #334155; }
+  .heard { margin: 6px 0; padding: 8px 10px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 15px; color: #334155; }
   .heard b { color: #64748b; font-weight: 600; margin-right: 4px; }
   .note { font-size: 14px; color: #b45309; margin: 6px 0; }
   .note:empty { display: none; }
