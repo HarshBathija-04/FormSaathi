@@ -1148,6 +1148,15 @@
     .observe(document.body || document.documentElement, { childList: true, subtree: true });
   detect();
 
+  // Toolbar icon click.
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (!msg || msg.type !== 'fs-start') return;
+    ui.mount();
+    if (!S.form) detect();
+    if (S.form) startSession();
+    else { ui.open(); ui.note(L('noForm')); }
+  });
+
   // Store nothing after the session: forget everything when the page goes away.
   addEventListener('pagehide', () => { S.answers.clear(); S.skipped.clear(); S.understanding = {}; if (S.active) bg('release').catch(() => {}); });
 })();

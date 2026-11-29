@@ -342,6 +342,7 @@
       'इस भाषा की आवाज़ अभी इस कंप्यूटर पर नहीं है। कृपया स्क्रीन पर पढ़ें।',
       'Is bhasha ki awaaz abhi is computer par nahi hai. Kripya screen par padhein.'),
     chooseLang: row('Choose your language · अपनी भाषा चुनें'),
+    noForm: row('No form found on this page.', 'इस पेज पर कोई फ़ॉर्म नहीं मिला।', 'Is page par koi form nahi mila.'),
   };
 
   // ---------------- quick voice commands (checked before asking the LLM, for speed)

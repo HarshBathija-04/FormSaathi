@@ -74,6 +74,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   return true;
 });
 
+// Toolbar icon: start FormSaathi on this page. Tabs opened before the extension was installed get the script injected first.
+chrome.action.onClicked.addListener(async (tab) => {
+  const start = () => chrome.tabs.sendMessage(tab.id, { type: 'fs-start' });
+  try { await start(); } catch {
+    try {
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['i18n.js', 'content.js'] });
+      await start();
+    } catch (e) { console.warn('FormSaathi cannot run on this page:', e.message); }
+  }
+});
+
 // If the tab that is talking closes or navigates away, switch the microphone off.
 chrome.tabs.onRemoved.addListener((id) => { if (id === sessionTab) release(); });
 chrome.tabs.onUpdated.addListener((id, info) => { if (id === sessionTab && info.status === 'loading') release(); });

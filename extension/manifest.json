@@ -4,7 +4,7 @@
   "short_name": "FormSaathi",
   "version": "0.1.0",
   "description": "Talk to fill any online form in Hindi, English, Hinglish and more Indian languages. Runs on your own computer.",
-  "permissions": ["storage", "offscreen"],
+  "permissions": ["storage", "offscreen", "activeTab", "scripting"],
   "host_permissions": ["http://127.0.0.1:8765/*"],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
