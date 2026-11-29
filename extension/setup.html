@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FormSaathi - allow microphone</title>
+<style>
+  body { font: 18px/1.5 "Segoe UI", "Nirmala UI", system-ui, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; display: grid; place-items: center; min-height: 100vh; }
+  main { background: #fff; padding: 32px; border-radius: 16px; box-shadow: 0 10px 30px rgba(15,23,42,.1); max-width: 520px; margin: 16px; text-align: center; }
+  h1 { font-size: 26px; margin: 0 0 8px; }
+  p { margin: 8px 0; }
+  button { font: inherit; font-weight: 700; background: #1e3a8a; color: #fff; border: 0; border-radius: 999px; padding: 16px 28px; margin-top: 16px; cursor: pointer; }
+  button:focus-visible { outline: 4px solid #f59e0b; outline-offset: 3px; }
+  #msg { min-height: 2em; font-weight: 600; }
+  .ok { color: #047857; } .bad { color: #b91c1c; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎙️ FormSaathi</h1>
+  <p>FormSaathi needs your microphone to hear your answers.</p>
+  <p lang="hi">फ़ॉर्मसाथी को आपके जवाब सुनने के लिए माइक्रोफ़ोन चाहिए।</p>
+  <p><small>Your voice is processed only on this computer and is never saved.</small></p>
+  <button id="allow">Allow microphone / माइक चालू करें</button>
+  <p id="msg" role="status"></p>
+</main>
+<script src="setup.js"></script>
+</body>
+</html>

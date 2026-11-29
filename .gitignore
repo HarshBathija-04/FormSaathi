@@ -1,0 +1,12 @@
+# local models and environments (downloaded by setup.ps1)
+server/.venv/
+server/models/
+__pycache__/
+*.pyc
+
+# tests
+tests/node_modules/
+tests/output/
+
+.DS_Store
+Thumbs.db

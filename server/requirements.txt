@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+httpx
+numpy
+faster-whisper
+# 2.x dropped the bundled espeak phonemizer that the Piper voices need
+sherpa-onnx<2
+# NVIDIA GPU only (Whisper falls back to CPU without them)
+nvidia-cublas-cu12
+nvidia-cudnn-cu12==9.*

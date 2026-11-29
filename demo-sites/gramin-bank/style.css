@@ -1,0 +1,32 @@
+:root { --brand: #0f5132; --accent: #f59e0b; --ink: #1f2937; --muted: #6b7280; --bg: #f6f7f4; --card: #fff; --line: #d9ded6; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 17px/1.55 "Segoe UI", "Nirmala UI", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+header.site { background: var(--brand); color: #fff; }
+header.site .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.logo { font-weight: 800; font-size: 22px; color: #fff; text-decoration: none; }
+.logo small { display: block; font-weight: 500; font-size: 13px; opacity: .85; }
+nav a { color: #e7f5ec; text-decoration: none; margin-left: 18px; font-weight: 600; }
+nav a:hover { color: #fff; text-decoration: underline; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 16px 20px; }
+.hero { background: linear-gradient(120deg, #e8f3ec, #fdf6e3); border-bottom: 1px solid var(--line); }
+.hero h1 { font-size: 34px; margin: 18px 0 8px; color: var(--brand); }
+.btn { display: inline-block; background: var(--brand); color: #fff; padding: 12px 22px; border-radius: 10px; text-decoration: none; font-weight: 700; border: 0; font-size: 17px; cursor: pointer; }
+.btn:hover { background: #0b3d26; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 20px 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+.card h3 { margin: 0 0 6px; color: var(--brand); }
+form.apply { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; max-width: 640px; }
+.field { margin-bottom: 18px; }
+.field label, fieldset legend { display: block; font-weight: 700; margin-bottom: 6px; }
+fieldset { border: 0; padding: 0; margin: 0 0 18px; }
+fieldset label { font-weight: 500; display: inline-flex; align-items: center; gap: 6px; margin-right: 18px; }
+input[type=text], input[type=tel], input[type=email], input[type=number], input[type=date], select, textarea {
+  width: 100%; font: inherit; padding: 10px 12px; border: 1.5px solid #b9c2b5; border-radius: 10px; background: #fff; }
+input:focus, select:focus, textarea:focus { outline: 3px solid #b7e0c5; border-color: var(--brand); }
+small.help { display: block; color: var(--muted); font-size: 14px; margin-top: 4px; }
+.req { color: #b91c1c; }
+.success { background: #e8f6ee; border: 2px solid #3d9a68; border-radius: 14px; padding: 20px; }
+footer.site { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); margin-top: 32px; }
+details { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin: 10px 0; }
+summary { font-weight: 700; cursor: pointer; }
+@media (max-width: 600px) { nav a { margin: 0 12px 0 0; } .hero h1 { font-size: 26px; } }
