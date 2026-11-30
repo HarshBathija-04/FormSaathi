@@ -262,7 +262,8 @@
       <div>
         <p class="eyebrow">Get started</p>
         <h2>Install the <em>Chrome extension</em></h2>
-        <p class="muted">Takes under a minute. No account needed.</p>
+        <p class="muted">About two minutes on desktop Chrome. No account and no keys needed.</p>
+        <p class="muted">Short on time? Skip the install: open a demo form above and press <b>“Try FormSaathi on this page”</b>.</p>
         <div class="status" id="statusBox" aria-live="polite"><b>Server status</b>
           <div class="srow" id="sServer">Checking…</div>
           <div class="srow" id="sAI" hidden></div>
@@ -270,10 +271,11 @@
         </div>
       </div>
       <ol>
-        <li><div>Open <code>chrome://extensions</code> and switch on <b>Developer mode</b>.</div></li>
-        <li><div>Click <b>Load unpacked</b> and choose the <code>extension</code> folder of this repository.</div></li>
-        <li><div>Open any page with a form. Tap the big orange mic and say <b>“Help me fill this”</b> or <b>“Mujhe form bharna hai”</b>.</div></li>
-        <li><div class="muted">Optional: set <code>GROQ_API_KEY</code> for AI explanations in every language, and <code>SCRAPINGDOG_API_KEY</code> to read public websites on the server.</div></li>
+        <li><div><a href="https://github.com/HarshBathija-04/FormSaathi/archive/refs/heads/main.zip"><b>Download the code as a ZIP</b></a> and unzip it.</div></li>
+        <li><div>Open <code>chrome://extensions</code> and switch on <b>Developer mode</b> (top right).</div></li>
+        <li><div>Click <b>Load unpacked</b> and choose the <code>extension</code> folder inside <code>FormSaathi-main</code> (the folder with <code>manifest.json</code>).</div></li>
+        <li><div>Click the puzzle icon in Chrome’s toolbar and pin <b>FormSaathi</b>. Open it, paste <code>https://formsaathi-api.onrender.com/</code> as the server, press Enter and click <b>Allow</b> if Chrome asks. Pick your language.</div></li>
+        <li><div>Open a demo form above, or any form on the web. Tap the big orange mic, allow the microphone, and say <b>“Help me fill this”</b> or <b>“Mujhe form bharna hai”</b>.</div></li>
       </ol>
     </div>
   </section>
