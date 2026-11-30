@@ -4,6 +4,10 @@ FormSaathi is a **Chrome extension** that helps first-time, rural, elderly and l
 
 > Tap the big orange mic → say *"Help me fill this"* / *"Mujhe form bharna hai"* → answer one question at a time → hear everything read back → say *"haan"* to submit.
 
+**▶ Demo video (2:59):** https://youtu.be/MeehTBBJ8y4
+
+**▶ Live demo:** https://formsaathi-api.onrender.com (no install: open a demo form and press **"Try FormSaathi on this page"**; the first visit after a quiet spell takes about a minute while the free server wakes up)
+
 ---
 
 ## Quick start (one command)
@@ -137,5 +141,7 @@ The 9 parser test groups cover name extraction in Hindi and English, self-correc
 - Multi-page "wizard" forms are handled one page at a time.
 
 ## Deliverables
+- Demo video: https://youtu.be/MeehTBBJ8y4 (file: [docs/FormSaathi-demo.mp4](docs/FormSaathi-demo.mp4))
+- Live demo: https://formsaathi-api.onrender.com, hosted on Render from [render.yaml](render.yaml)
 - Pitch deck: [docs/FormSaathi-Pitch-Deck.pdf](docs/FormSaathi-Pitch-Deck.pdf) ([HTML source](docs/pitch-deck.html))
 - Demo video script: [docs/demo-video-script.md](docs/demo-video-script.md)
