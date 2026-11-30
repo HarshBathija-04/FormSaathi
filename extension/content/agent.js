@@ -297,7 +297,7 @@
     }
     if (P.isYes(text)) {
       const { r } = st.pending;
-      st.answers.set(f.id, { status: "filled", display: r.display, speak: r.speak });
+      st.answers.set(f.id, { status: "filled", value: r.value, display: r.display, speak: r.speak });
       st.pending = null;
       return advance();
     }
@@ -338,6 +338,7 @@
     if (f.type === "checkbox") return f.el.checked;
     return f.el.value;
   }
+  const snapshotValue = (f) => (f.type === "radio" ? (f.options.find((o) => o.el.checked) || {}).value : f.el.value);
   function restorePending() {
     const p = st.pending;
     if (!p) return;
@@ -560,7 +561,10 @@
     ui.progress(n, n, T("reviewTitle"));
     const parts = st.fields.filter((f) => !f.sensitive && visible(f) && S.hasValue(f)).map((f) => {
       const a = st.answers.get(f.id);
-      const v = f.kind === "check" ? (YESNO[st.lang] || YESNO.en)[f.el.checked ? 0 : 1] : a?.speak || S.display(f);
+      // the spoken form of an answer only while the form still holds it (the person may have typed over it)
+      const v = f.kind === "check" ? (YESNO[st.lang] || YESNO.en)[f.el.checked ? 0 : 1]
+        : a?.speak && String(snapshotValue(f)) === String(a.value) ? a.speak
+        : ["phone", "pincode"].includes(f.kind) ? P.spellDigits(S.display(f)) : S.display(f);
       return `${labelOf(f)}: ${v}.`;
     });
     // Speak every answer; on screen show a short line followed by the editable answer card.

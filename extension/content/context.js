@@ -98,9 +98,9 @@
     return { doc, text: cap(`${doc.title}. ${visibleText(doc, main)}`, 4000) };
   }
 
-  function sameSite(href) {
+  function sameSite(href, base = location.href) {
     try {
-      const u = new URL(href, location.href);
+      const u = new URL(href, base);
       if (u.origin !== location.origin) return null;
       u.hash = "";
       return u.href;
@@ -110,8 +110,9 @@
   async function crawl(counter) {
     const here = sameSite(location.href);
     const queue = new Map(); // url → priority
-    const add = (href, text = "", pr = 1) => {
-      const u = sameSite(href);
+    // sameSite never throws, so one malformed link can't lose the whole crawl
+    const add = (href, text = "", pr = 1, base = location.href) => {
+      const u = sameSite(href, base);
       if (!u || u === here || /\.(pdf|jpg|jpeg|png|gif|zip|docx?|xlsx?)$/i.test(u)) return;
       const score = pr + (RELEVANT.test(u + " " + text) ? 2 : 0);
       queue.set(u, Math.max(queue.get(u) || 0, score));
@@ -124,12 +125,12 @@
       const { doc, text } = pageFromHtml(home);
       pages.push({ url: location.origin + "/", text: stripInjections(text, counter) });
       queue.delete(location.origin + "/");
-      doc.querySelectorAll("a[href]").forEach((a) => add(new URL(a.getAttribute("href"), location.origin + "/").href, a.textContent));
+      doc.querySelectorAll("a[href]").forEach((a) => add(a.getAttribute("href"), a.textContent, 1, location.origin + "/"));
     }
     const sm = await fetchText(location.origin + "/sitemap.xml", 2500);
     if (sm) {
       const locs = [...sm.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((m) => m[1]).slice(0, 200);
-      locs.forEach((l) => add(new URL(l, location.origin).href, ""));
+      locs.forEach((l) => add(l, "", 1, location.origin));
     }
     const picks = [...queue.entries()].filter(([, s]) => s >= 3).sort((a, b) => b[1] - a[1]).slice(0, MAX_PAGES - pages.length).map(([u]) => u);
     const htmls = await Promise.all(picks.map((u) => fetchText(u)));

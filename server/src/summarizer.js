@@ -316,5 +316,6 @@ export async function summarize(body) {
     value = { ...heuristicSummary(req), note: "API key not set; used built-in reader." };
   }
   cache.set(key, { at: Date.now(), value });
+  if (cache.size > 500) cache.delete(cache.keys().next().value); // oldest first; keeps memory bounded
   return value;
 }

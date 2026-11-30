@@ -77,6 +77,11 @@ const CORS = {
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
+// Each call can spend AI and Scrapingdog credits, so one address gets a limited number per minute.
+const SUMMARIZE_PER_MIN = Number(process.env.SUMMARIZE_PER_MIN || 30);
+const hits = new Map();
+setInterval(() => hits.clear(), 60_000).unref();
+
 async function apiHandler(req, res) {
   const { pathname } = new URL(req.url, "http://x");
   if (req.method === "OPTIONS") return send(res, 204, "", "text/plain", CORS);
@@ -92,6 +97,11 @@ async function apiHandler(req, res) {
   }
 
   if (pathname === "/api/summarize" && req.method === "POST") {
+    // shortcut: per-socket-IP fixed window; behind a proxy every user shares one IP (raise SUMMARIZE_PER_MIN there)
+    const ip = req.socket.remoteAddress || "";
+    const n = (hits.get(ip) || 0) + 1;
+    hits.set(ip, n);
+    if (n > SUMMARIZE_PER_MIN) return send(res, 429, JSON.stringify({ error: "Too many requests, try again in a minute" }), MIME[".json"], CORS);
     try {
       const body = await readJson(req);
       const started = Date.now();
@@ -102,7 +112,9 @@ async function apiHandler(req, res) {
           links: Array.isArray(body.links) ? body.links.slice(0, 150) : [],
           topic: `${body.title || ""} ${body.heading || ""}`,
         }).catch((e) => { console.error("[scraper]", e?.message || e); return null; });
-        if (site) { body.pages = site.pages; body.contextFile = site.contextFile; }
+        // site not readable: answer now; the extension reads it from the browser and asks again
+        if (!site) return send(res, 200, JSON.stringify({ site: null, ms: Date.now() - started }), MIME[".json"], CORS);
+        body.pages = site.pages; body.contextFile = site.contextFile;
       }
       const out = await summarize(body);
       return send(res, 200, JSON.stringify({ ...out, ...(body.scrape ? { site } : {}), ms: Date.now() - started }), MIME[".json"], CORS);

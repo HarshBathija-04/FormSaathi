@@ -20,6 +20,8 @@ const INJECTION = /(ignore|disregard|forget)\b.{0,30}\b(instruction|rules|prompt
 export const scraperConfigured = () => Boolean(API_KEY);
 
 const cap = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+// a link like "/files/100%" must not throw and lose the whole site read
+const dec = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
 
 function stripInjections(text, counter) {
   return String(text || "")
@@ -162,7 +164,7 @@ async function readSite(pageUrl, { links = [], topic = "" } = {}) {
     } catch { return null; }
   };
   // words that say what this form is about, e.g. "register", "vote" for /register-to-vote
-  const topicWords = [...new Set(`${topic} ${decodeURIComponent(page.pathname)}`.toLowerCase().split(/[^a-z\u0900-\u0d7f]+/)
+  const topicWords = [...new Set(`${topic} ${dec(page.pathname)}`.toLowerCase().split(/[^a-z\u0900-\u0d7f]+/)
     .filter((w) => w.length > 3 && !STOP.has(w)))].slice(0, 12);
   const onTopic = (s) => { const t = s.toLowerCase(); return topicWords.some((w) => t.includes(w)); };
   const queue = new Map(); // url → priority
@@ -170,7 +172,7 @@ async function readSite(pageUrl, { links = [], topic = "" } = {}) {
   const add = (href, text = "", pr = 1) => {
     const u = sameSite(href);
     if (!u || u === here || u === origin + "/" || /\.(pdf|jpg|jpeg|png|gif|zip|docx?|xlsx?)$/i.test(u)) return;
-    const hay = decodeURIComponent(new URL(u).pathname) + " " + text;
+    const hay = dec(new URL(u).pathname) + " " + text;
     const score = pr + (RELEVANT.test(hay) ? 2 : 0) + (onTopic(hay) ? 3 : 0) - (OFF_TOPIC.test(hay) ? 3 : 0);
     queue.set(u, Math.max(queue.get(u) || 0, score));
   };
@@ -217,8 +219,9 @@ export async function scrapeSite(pageUrl, hints = {}) {
   const value = await readSite(key, hints);
   if (!value.pages.length && !value.contextFile) return null;
   cache.set(key, { at: Date.now(), value });
+  if (cache.size > 200) cache.delete(cache.keys().next().value); // oldest first; keeps memory bounded
   console.log(`[scraper] ${u.origin}: ${value.pages.length} pages, context file ${value.contextFile ? "yes" : "no"}, ~${value.credits} requests`);
   return value;
 }
 
-export const _test = { pageFromHtml, linksFromHtml, parseContextFile, isPublicUrl };
+export const _test = { pageFromHtml, linksFromHtml, parseContextFile, isPublicUrl, stripInjections, INJECTION };
