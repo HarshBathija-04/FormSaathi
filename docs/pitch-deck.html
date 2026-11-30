@@ -46,7 +46,7 @@
   <h1>FormSaathi<br>Fill any online form just by talking</h1>
   <p class="lead">A browser extension that sits on any website, asks the form's questions one at a time in Hindi, Hinglish,
     English or six more Indian languages, explains what each question means, and fills the form as the person answers.
-    Hearing, voice and AI all run on the user's own computer.</p>
+    Hearing and voice run on the user's own computer; the fast Groq LLM does the understanding.</p>
   <div class="quote">"Aapki umar kitni hai?" → "Paintis." → "Aapki umar 35 hai, sahi?" → "Haan." → filled.</div>
   <div class="foot"><span>FormSaathi (BoloForm)</span><span>github.com/HarshBathija-04/FormSaathi</span></div>
 </section>
@@ -90,13 +90,13 @@
 
 <section class="tight">
   <div class="kicker">How it works</div>
-  <h2>Extension + local helper. What the person says never leaves their computer.</h2>
+  <h2>Extension + local helper. The person's voice never leaves their computer.</h2>
   <div class="flow">
     <div class="card"><h3>Browser extension</h3>Finds the form, reads labels, options and rules, asks questions, fills fields and keeps the side panel. Microphone with voice-activity detection.</div>
     <div class="arrow">→</div>
     <div class="card"><h3>Hearing</h3>Whisper-Hindi2Hinglish-Apex: Whisper turbo fine-tuned on about 700 hours of noisy, Indian-accented Hindi. About 0.45 s per reply on a laptop GPU.</div>
     <div class="arrow">→</div>
-    <div class="card"><h3>Understanding</h3>Gemma 3 (4B) through Ollama turns a reply into a value, a correction or a command. Quick replies (yes/no, numbers, options) are handled instantly in the browser.</div>
+    <div class="card"><h3>Understanding</h3>Groq (gpt-oss-120b) gets only the text of a reply and turns it into a value, a correction or a command. Quick replies (yes/no, numbers, options) are handled instantly in the browser.</div>
     <div class="arrow">→</div>
     <div class="card"><h3>Voice</h3>Kokoro-82M speaks Hindi and English naturally, about 0.6–1 s per sentence on the CPU.</div>
   </div>
@@ -122,12 +122,12 @@
 
 <section class="tight">
   <div class="kicker">3 · What it depends on</div>
-  <h2>Open models that run locally: no per-use bill and no lock-in</h2>
+  <h2>Open models on the device, one fast hosted LLM, and no lock-in</h2>
   <table>
     <tr><th>Part</th><th>What we use</th><th>Cost</th><th>If it gets costly or stops working</th></tr>
     <tr><td>Speech to text</td><td>Whisper-Hindi2Hinglish-Apex (Oriserve, Apache-2.0) via faster-whisper; OpenAI Whisper turbo (MIT) for other languages</td><td>Free, runs locally</td><td>The weights are downloaded and kept. Any Whisper model drops in, and multilingual Whisper is the built-in fallback.</td></tr>
     <tr><td>Voice</td><td>Kokoro-82M (Apache-2.0) via kokoro-onnx</td><td>Free, runs locally</td><td>The browser's own on-device voices take over automatically (already used for Tamil, Bengali, Marathi, Telugu, Kannada and Gujarati).</td></tr>
-    <tr><td>Understanding</td><td>Gemma 3 4B through Ollama</td><td>Free, runs locally</td><td>Any Ollama model is one setting away (Qwen, Llama and others). The most common replies never reach the model at all.</td></tr>
+    <tr><td>Understanding</td><td>Groq API, openai/gpt-oss-120b (an open-weights model)</td><td>Free tier to start, then pay per token; a few short calls per form</td><td>Any OpenAI-compatible provider is one setting away (FS_LLM_URL / FS_LLM_MODEL), and the same open model can be self-hosted. The most common replies (yes/no, numbers, options, commands) never reach the LLM at all.</td></tr>
     <tr><td>Live page reading</td><td>ScrapingDog API (optional, paid per request)</td><td>Only when someone asks "why?" on a public site; cached for 30 minutes</td><td>Switched off without a key. FormSaathi falls back to the page text it already read in the browser.</td></tr>
     <tr><td>Hardware</td><td>Any modern PC; a 6 GB laptop GPU makes it real-time</td><td>The user's own device</td><td>CPU mode works, more slowly. Next: smaller models and an optional hosted helper for low-end phones.</td></tr>
   </table>
@@ -138,7 +138,7 @@
   <h2>Built so people can share their details without fear</h2>
   <div class="cols">
     <ul>
-      <li><b>Private by design:</b> the microphone, transcripts and answers stay on the device. Nothing is stored after the session, and the panel says so.</li>
+      <li><b>Private by design:</b> audio never leaves the device; the LLM sees only website text and the text of each answer. Nothing is stored after the session, and the panel says so.</li>
       <li><b>Secrets are never spoken:</b> passwords, OTPs, PINs, card numbers and ID numbers such as Aadhaar are detected and locked, and left for the person to type.</li>
       <li><b>Only website text goes to the summariser:</b> labels, structure and same-site pages, never what the person said.</li>
     </ul>
@@ -179,13 +179,13 @@
   <div class="cols">
     <ul>
       <li>Chrome / Brave / Edge extension with a large floating mic, side panel, progress, transcript, a summary with edit buttons, and a source badge.</li>
-      <li>Local helper: Hinglish Whisper, Kokoro voice, Gemma 3 via Ollama, and optional ScrapingDog page reading.</li>
+      <li>Helper: Hinglish Whisper and Kokoro voice on the device, Groq for understanding, and optional ScrapingDog page reading.</li>
       <li>Two demo websites: a rural bank account form with a context file, and a hospital registration form without one (FormSaathi learns from the site's pages).</li>
     </ul>
     <ul>
       <li>Automated end-to-end tests drive a real browser through both forms in Hindi, Hinglish and English, covering corrections, "go back", conditional fields, private fields and submit-only-on-yes. The real microphone path is tested with recorded speech.</li>
       <li>Starts with one command, <code>docker compose up</code>, then load the extension folder.</li>
-      <li>No API key is needed to run it.</li>
+      <li>It starts without any key; with no Groq key the panel says "key not set".</li>
     </ul>
   </div>
   <div class="quote">FormSaathi: the form speaks your language, so you never have to hand your Aadhaar to a stranger again.</div>

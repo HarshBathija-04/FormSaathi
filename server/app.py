@@ -3,12 +3,14 @@
 Runs entirely on this computer (127.0.0.1 only):
   /stt        speech -> text      (faster-whisper; Hindi/Hinglish/English use Oriserve's Hinglish-trained Whisper)
   /tts        text -> speech      (Kokoro voices for Hindi/Hinglish/English; other languages use the browser's on-device voices)
-  /understand website text -> what the form and each field mean (Ollama LLM)
-  /interpret  one spoken answer -> a form action (Ollama LLM)
+  /understand website text -> what the form and each field mean (Groq LLM)
+  /interpret  one spoken answer -> a form action (Groq LLM)
+  /ask        "why is this needed?" -> answer from the live page (ScrapingDog) or page text (Groq LLM)
 
 Privacy: nothing is written to disk or logged. /understand only ever receives
 website text, labels and form structure; it never sees what the user said.
 """
+import asyncio
 import glob
 import hashlib
 import ipaddress
@@ -45,9 +47,11 @@ for _env in (HERE / ".env", HERE.parent / ".env"):
             if _k.strip() and not _k.lstrip().startswith("#"):
                 os.environ.setdefault(_k.strip(), _v.strip().strip('"'))
 SCRAPINGDOG_KEY = os.environ.get("SCRAPINGDOG_API_KEY", "")
+# The LLM is Groq (fast, hosted). Any OpenAI-compatible endpoint works through FS_LLM_URL / FS_LLM_MODEL.
+GROQ_KEY = os.environ.get("GROQ_API_KEY", "")
+LLM_URL = os.environ.get("FS_LLM_URL", "https://api.groq.com/openai/v1/chat/completions")
+LLM = os.environ.get("FS_LLM_MODEL", "openai/gpt-oss-120b")
 MODELS = HERE / "models"
-OLLAMA = os.environ.get("FS_OLLAMA", "http://127.0.0.1:11434")
-LLM = os.environ.get("FS_LLM", "gemma3:4b")
 
 LANGS = {
     "en": ("en", "simple English"),
@@ -177,16 +181,24 @@ def tts(body: SpeakIn):
 
 
 # ---------------------------------------------------------------- LLM helpers
-async def llm_json(system: str, user: str, schema: dict, timeout: float = 120):
+async def llm_json(system: str, user: str, schema: dict, timeout: float = 60):
+    if not GROQ_KEY:
+        raise HTTPException(503, "GROQ_API_KEY not set")
+    body = {
+        "model": LLM, "temperature": 0, "reasoning_effort": "low", "include_reasoning": False,
+        "response_format": {"type": "json_schema", "json_schema": {"name": "result", "schema": schema}},
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+    }
     async with httpx.AsyncClient(timeout=timeout) as c:
-        r = await c.post(f"{OLLAMA}/api/chat", json={
-            "model": LLM, "stream": False, "format": schema, "keep_alive": "60m",
-            "options": {"temperature": 0, "num_ctx": 8192},
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-        })
+        for attempt in range(3):
+            r = await c.post(LLM_URL, headers={"authorization": f"Bearer {GROQ_KEY}"}, json=body)
+            if r.status_code != 429 or attempt == 2:
+                break
+            # rate limit (the free tier allows a few thousand tokens a minute): wait as told, briefly
+            await asyncio.sleep(min(float(r.headers.get("retry-after") or 2), 8))
     if r.status_code != 200:
-        raise HTTPException(502, f"LLM error: {r.text[:200]}")
-    return json.loads(r.json()["message"]["content"])
+        raise HTTPException(502, f"LLM error {r.status_code}: {r.text[:200]}")
+    return json.loads(r.json()["choices"][0]["message"]["content"])
 
 
 def _clip(s, n):
@@ -440,8 +452,9 @@ def home():
     return """<!doctype html><meta charset=utf-8><title>FormSaathi helper</title>
 <body style="font:17px/1.6 system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 16px;color:#1e293b">
 <h1 style="color:#0b5394">FormSaathi helper is running</h1>
-<p>This local helper gives the FormSaathi browser extension its ears, voice and understanding.
-Nothing you say leaves this computer.</p>
+<p>This helper gives the FormSaathi browser extension its ears and voice (on this computer) and its
+understanding (Groq). LLM: <b>""" + ("ready" if GROQ_KEY else "GROQ_API_KEY not set: add it to the .env file") + """</b>.
+Live page reading: <b>""" + ("on" if SCRAPINGDOG_KEY else "SCRAPINGDOG_API_KEY not set (optional)") + """</b>.</p>
 <ol><li>Open <b>chrome://extensions</b>, switch on <b>Developer mode</b>, click <b>Load unpacked</b> and choose the
 <code>extension</code> folder.</li>
 <li>Open a demo form: <a href="http://localhost:5501/open-account.html">Gramin Bank account opening</a>
@@ -452,7 +465,7 @@ Nothing you say leaves this computer.</p>
 
 @app.get("/health")
 def health():
-    return {"ok": True, "llm": LLM, "whisper": _whisper_device, "hinglishAsr": (APEX / "model.bin").exists(),
+    return {"ok": True, "llm": LLM if GROQ_KEY else None, "whisper": _whisper_device, "hinglishAsr": (APEX / "model.bin").exists(),
             "voices": sorted(KOKORO_VOICES) if kokoro() else [], "scrapingdog": bool(SCRAPINGDOG_KEY)}
 
 
@@ -463,12 +476,9 @@ async def warm_up():
         kokoro().create("नमस्ते", voice=KOKORO_VOICES["hi"][0], lang="hi")
     if not SCRAPINGDOG_KEY:
         print("SCRAPINGDOG_API_KEY not set: form questions are answered from the page text only.")
-    try:  # load the LLM into memory
-        async with httpx.AsyncClient(timeout=120) as c:
-            await c.post(f"{OLLAMA}/api/generate", json={"model": LLM, "prompt": "", "keep_alive": "60m"})
-    except Exception as e:
-        print("Ollama not reachable yet:", e)
-    print(f"FormSaathi helper ready (whisper on {_whisper_device}, llm {LLM})")
+    if not GROQ_KEY:
+        print("GROQ_API_KEY not set: add it to .env. The extension will show 'key not set'.")
+    print(f"FormSaathi helper ready (whisper on {_whisper_device}, llm {LLM if GROQ_KEY else 'not set'})")
 
 
 def _ms(t0):

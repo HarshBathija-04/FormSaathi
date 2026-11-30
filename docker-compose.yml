@@ -3,40 +3,17 @@
 #   Demo bank (with a context file):              http://localhost:5501/open-account.html
 #   Demo hospital (no context file):              http://localhost:5502/register.html
 # Then load the "extension" folder in Chrome/Brave/Edge (chrome://extensions > Developer mode > Load unpacked).
-# No API key is needed. Optional: put SCRAPINGDOG_API_KEY=... in .env to let FormSaathi read live public pages.
-# First start downloads the models (~1 GB speech/voice + ~3.3 GB LLM). Everything runs on the CPU here;
-# for an NVIDIA GPU, uncomment the "deploy" block under ollama.
+# It starts without any key. Put GROQ_API_KEY=... in .env (copy .env.example) for the AI that understands answers;
+# without it the panel says "key not set". Optional: SCRAPINGDOG_API_KEY=... to read live public pages.
+# First start downloads the speech and voice models (~1 GB). Speech and voice run on the CPU here.
 services:
-  ollama:
-    image: ollama/ollama:latest
-    volumes: [ollama:/root/.ollama]
-    healthcheck:
-      test: ["CMD", "ollama", "list"]
-      interval: 5s
-      retries: 30
-    # deploy:
-    #   resources:
-    #     reservations:
-    #       devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
-
-  ollama-pull:  # downloads the local LLM once, then exits
-    image: ollama/ollama:latest
-    environment: [OLLAMA_HOST=ollama:11434]
-    entrypoint: ["ollama", "pull", "gemma3:4b"]
-    depends_on:
-      ollama: { condition: service_healthy }
-    restart: "no"
-
   helper:
     build: ./server
-    environment:
-      - FS_OLLAMA=http://ollama:11434
     env_file:
       - path: .env
         required: false
     volumes: [models:/app/models]
     ports: ["127.0.0.1:8765:8765"]
-    depends_on: [ollama]
 
   demo-bank:
     image: python:3.12-alpine
@@ -51,5 +28,4 @@ services:
     ports: ["127.0.0.1:5502:5502"]
 
 volumes:
-  ollama:
   models:

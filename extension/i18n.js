@@ -340,6 +340,10 @@
       '🔒 పేజీ వదిలాక ఏదీ సేవ్ కాదు. పాస్‌వర్డ్, OTP, కార్డ్, ఆధార్ నంబర్లు ఎప్పుడూ వినబడవు, దాచబడవు.',
       '🔒 ಪುಟ ಬಿಟ್ಟ ನಂತರ ಏನೂ ಉಳಿಯುವುದಿಲ್ಲ. ಪಾಸ್‌ವರ್ಡ್, OTP, ಕಾರ್ಡ್ ಮತ್ತು ಆಧಾರ್ ಸಂಖ್ಯೆಗಳನ್ನು ಎಂದಿಗೂ ಕೇಳುವುದಿಲ್ಲ, ಇಡುವುದಿಲ್ಲ.',
       '🔒 પાનું છોડ્યા પછી કંઈ સાચવાતું નથી. પાસવર્ડ, OTP, કાર્ડ અને આધાર નંબર ક્યારેય સંભળાતા કે સચવાતા નથી.'),
+    noKey: row(
+      'Groq API key not set. Add GROQ_API_KEY to the .env file next to the helper, restart it, then tap the mic again.',
+      'Groq API key सेट नहीं है। helper के पास .env फ़ाइल में GROQ_API_KEY डालें, उसे फिर से चालू करें, फिर mic दबाएँ।',
+      'Groq API key set nahi hai. Helper ke paas .env file mein GROQ_API_KEY daalein, use phir se chalu karein, phir mic dabayein.'),
     serverDown: row(
       'The FormSaathi helper is not running on this computer. Run start.ps1, then tap the mic again.',
       'फ़ॉर्मसाथी हेल्पर इस कंप्यूटर पर चालू नहीं है। start.ps1 चलाएँ, फिर माइक दबाएँ।',

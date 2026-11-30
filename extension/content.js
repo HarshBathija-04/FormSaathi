@@ -290,7 +290,7 @@
           const todo = meta.filter((m) => !(m.key in u.fields) && !failed.has(m.key));
           if (!todo.length) return;
           const at = S.current ? Math.max(0, meta.findIndex((m) => m.key === S.current.key)) : 0;
-          const chunk = [...todo.filter((m) => meta.indexOf(m) >= at), ...todo.filter((m) => meta.indexOf(m) < at)].slice(0, 3);
+          const chunk = [...todo.filter((m) => meta.indexOf(m) >= at), ...todo.filter((m) => meta.indexOf(m) < at)].slice(0, 8);
           try { Object.assign(u.fields, (await bg('understand', { body: { ...base, part: 'fields', fields: chunk } })).fields); }
           catch (e) { console.warn('FormSaathi: field wording failed:', e.message); }
           chunk.forEach((m) => { if (!(m.key in u.fields)) failed.add(m.key); });
@@ -597,6 +597,7 @@
     try {
       const health = await bg('health').catch(() => null);
       if (!health || !health.ok) { ui.note(L('serverDown')); return; }
+      if (!health.llm) { ui.note(L('noKey')); return; }
       if (!S.lang) S.lang = await bg('getLang').catch(() => null);
       if (!S.lang) {
         S.lang = await ui.choose(I.LANGS.map((l) => ({ label: l.name, value: l.code })), L('chooseLang'));

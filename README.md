@@ -2,9 +2,9 @@
 
 FormSaathi is a Chrome extension that helps people fill **any** online form just by speaking, in **Hindi, English and Hinglish**, with Tamil, Bengali, Marathi, Telugu, Kannada and Gujarati in the same language list. It is built for first‑time, rural, elderly and low‑literacy users, and for anyone who finds typing hard.
 
-Everything runs **on your own computer**: speech recognition (a Whisper model trained on Indian‑accented Hindi and Hinglish), the voice (Kokoro), and the AI that reads the website (Gemma 3 via Ollama). No voice, answer or form data leaves the machine. The only optional online service is ScrapingDog, used to read a public form page when someone asks *"why is this needed?"*, and it is only ever sent the page address.
+**Hearing and voice run on your own computer**: speech recognition (a Whisper model trained on Indian‑accented Hindi and Hinglish) and the voice (Kokoro). Your voice never leaves the machine. The AI that reads the website and understands each answer is **Groq** (`openai/gpt-oss-120b`, fast and hosted): it receives website text and the *text* of each spoken answer, never audio, and never passwords, OTPs, card or ID numbers, which are never spoken. Optional: **ScrapingDog** reads a public form page when someone asks *"why is this needed?"*; it is only ever sent the page address.
 
-**Quick start:** `docker compose up`, then load the `extension` folder in Chrome (see [Run with Docker](#run-with-docker)). No API key is needed.
+**Quick start:** copy `.env.example` to `.env` and add your `GROQ_API_KEY`, run `docker compose up`, then load the `extension` folder in Chrome (see [Run with Docker](#run-with-docker)). Without a key everything still starts, and the panel says the key is not set.
 
 Pitch deck: [docs/FormSaathi-pitch-deck.pdf](docs/FormSaathi-pitch-deck.pdf)
 
@@ -15,11 +15,11 @@ Pitch deck: [docs/FormSaathi-pitch-deck.pdf](docs/FormSaathi-pitch-deck.pdf)
 1. **Finds forms by itself.** When a page loads, FormSaathi scans for text boxes, dropdowns, radio buttons and checkboxes. If there is a form, a large floating 🎙 button appears. There is no per‑form setup.
 2. **Learns what the form is for**, in this order:
    1. an optional context file at `/.well-known/formsaathi.json` (purpose, plain‑language explanations, rules, documents, private fields);
-   2. the website itself: always the form page, the homepage, the sitemap and up to ~10 same‑site pages such as About, FAQ, Help and Contact, summarised by a local LLM;
+   2. the website itself: always the form page, the homepage, the sitemap and up to ~10 same‑site pages such as About, FAQ, Help and Contact, summarised by the LLM (Groq);
    3. if it is still unclear, it asks the user: *"Yeh form kis kaam ke liye hai?"*
 3. The user taps the mic and says *"Help me fill this"* / *"Mujhe form bharna hai"*.
 4. It asks **one question at a time** in the user's language, scrolls to the field, highlights it, and types the answer in while the user watches.
-5. *"What does this mean?"*, *"Why is this needed?"*, *"Yeh form kis liye hai?"* or *"Yeh kahan milega?"* gets a short answer from the website itself, then the same question again. The helper reads the live page through **ScrapingDog** when a key is set (public pages only, without the query string), otherwise the pages FormSaathi already read in the browser, and the local LLM answers.
+5. *"What does this mean?"*, *"Why is this needed?"*, *"Yeh form kis liye hai?"* or *"Yeh kahan milega?"* gets a short answer from the website itself, then the same question again. The helper reads the live page through **ScrapingDog** when a key is set (public pages only, without the query string), otherwise the pages FormSaathi already read in the browser, and the LLM answers.
 6. It **skips** questions that don't apply (site rules, or fields that are hidden), and **never guesses**.
 7. *"Go back"*, *"change my name"* or *"naam badalna hai"* jump to that field and update it.
 8. At the end it **reads back every answer**, shows a summary with ✏️ Edit buttons, and submits **only after a clear yes**.
@@ -54,14 +54,14 @@ Pitch deck: [docs/FormSaathi-pitch-deck.pdf](docs/FormSaathi-pitch-deck.pdf)
  │ content.js  form scan, site    │  messages  ┌──────┐  │ /stt  Whisper-Hindi2Hinglish-Apex    │
  │   reading, dialogue, filling,  │──────────▶│ bg.js│─▶│       (hi/Hinglish/en), turbo others │
  │   floating mic + side panel    │            └──┬───┘  │ /tts  Kokoro-82M (hi/Hinglish/en)    │
- │ i18n.js  9 languages, quick     │               │      │ /understand, /interpret  Gemma 3 4B  │
- │   commands, Hindi→Roman         │      offscreen.js    │ /ask  ScrapingDog (optional) + Gemma │
+ │ i18n.js  9 languages, quick     │               │      │ /understand, /interpret  Groq LLM    │
+ │   commands, Hindi→Roman         │      offscreen.js    │ /ask  ScrapingDog (optional) + Groq  │
  └───────────────────────────────┘   mic + VAD + speaker  └──────────────────────────────────────┘
 ```
 
 * **Speed:** quick commands (yes/no, repeat, back, skip, stop, language switch, numbers, option names) are recognised in the browser without the LLM. Site reading is split into a short "purpose" call plus small field chunks that fill in while the conversation is already running, and starts as soon as a returning user opens a form.
 * **Hearing Hindi properly:** Hindi, Hinglish and English use [Oriserve Whisper‑Hindi2Hinglish‑Apex](https://huggingface.co/Oriserve/Whisper-Hindi2Hinglish-Apex), Whisper turbo fine‑tuned on ~700 hours of noisy Indian‑accented Hindi. It writes what it hears in Hinglish. On real noisy clips it gets *"Mehnat to poora karte hain"* where plain Whisper turbo wrote nonsense, at the same speed. Other languages use multilingual Whisper turbo, loaded only when needed.
-* Measured on an RTX 3050 laptop GPU (6 GB): Whisper ≈ 0.45 s per answer, voice ≈ 0.6–1.5 s per sentence (Kokoro on the CPU), LLM answer understanding ≈ 1.4 s (skipped for quick commands), site purpose ≈ 10 s and each 4‑field chunk ≈ 4–8 s (in the background).
+* Measured on an RTX 3050 laptop GPU (6 GB): Whisper ≈ 0.45 s per answer, voice ≈ 0.6–1.5 s per sentence (Kokoro on the CPU), LLM calls go to Groq (skipped for quick commands; site reading runs in the background while the conversation starts). Groq's free tier allows only a few thousand tokens a minute, so the helper waits and retries briefly when it is rate‑limited; a paid Groq tier removes that limit. Any OpenAI‑compatible API works through `FS_LLM_URL` and `FS_LLM_MODEL`.
 * **Hinglish** is shown in Roman letters and spoken from Devanagari by the Hindi voice. Tamil, Bengali, Marathi, Telugu, Kannada and Gujarati have speech recognition and on‑screen text, and use the browser's on‑device voices when it has them. Set `FS_VOICE_HI=hm_omega` for a male Hindi voice.
 
 ## Run with Docker
@@ -70,17 +70,17 @@ Pitch deck: [docs/FormSaathi-pitch-deck.pdf](docs/FormSaathi-pitch-deck.pdf)
 docker compose up
 ```
 
-This starts the helper on http://localhost:8765 (open it for a status page), the two demo sites, and Ollama. The first start downloads the models (~1 GB speech and voice, ~3.3 GB LLM) and runs everything on the CPU, using the small Hinglish model (Oriserve Whisper‑Hindi2Hinglish‑Swift): about 1.5 s to recognise each answer instead of ~0.45 s on a GPU, and slower LLM replies. Then load the `extension` folder in Chrome, Brave or Edge (`chrome://extensions` → Developer mode → Load unpacked).
+This starts the helper on http://localhost:8765 (open it for a status page, which also says whether the keys are set) and the two demo sites. The first start downloads the speech and voice models (~1 GB) and runs them on the CPU, using the small Hinglish model (Oriserve Whisper‑Hindi2Hinglish‑Swift): about 1.5 s to recognise each answer instead of ~0.45 s on a GPU. Then load the `extension` folder in Chrome, Brave or Edge (`chrome://extensions` → Developer mode → Load unpacked).
 
-Optional: copy `.env.example` to `.env` and set `SCRAPINGDOG_API_KEY` so FormSaathi can read live public form pages when asked *"why?"*. Without it, a status line says the key is not set and answers come from the page text.
+Keys go in `.env` (copy `.env.example`): `GROQ_API_KEY` for the AI (required for a conversation; without it the panel shows *"Groq API key not set"*), and optionally `SCRAPINGDOG_API_KEY` so FormSaathi can read live public form pages when asked *"why?"* (without it, answers come from the page text).
 
 ## Setup (Windows, with GPU)
 
 Needs Python 3.12 (installed automatically by `uv` if present), Node 18+ for the tests, and Chrome. An NVIDIA GPU is recommended; without one Whisper falls back to a smaller CPU model.
 
 ```powershell
-.\setup.ps1      # one time: Python packages, voices, Whisper models, Ollama + gemma3:4b (about 6 GB)
-.\start.ps1      # every time: Ollama, the two demo sites and the helper
+.\setup.ps1      # one time: Python packages, voices, Whisper models (about 2.5 GB); creates .env
+.\start.ps1      # every time: the two demo sites and the helper
 ```
 
 Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `extension` folder. The first time you tap the mic, a tab opens asking for microphone permission.
