@@ -261,7 +261,10 @@
         if (score) consider(idx, score);
       });
       // amounts → ranges ("50 hazaar", "do lakh")
-      const amt = allNumbers(raw).pop();
+      let amt = allNumbers(raw).pop();
+      // "ek lakh se kam" is below 1 lakh, "5 lakh se zyada" above 5 lakh: nudge the amount off the boundary
+      if (/\b(kam|below|less|under|neeche|niche)\b|कम|नीचे/.test(t)) amt -= 1;
+      else if (/\b(zyada|jyada|above|more|over|upar|adhik)\b|ज़्यादा|ज्यादा|अधिक|ऊपर/.test(t)) amt += 1;
       if (amt > 0) {
         opts.forEach((o, idx) => {
           const r = rangeOf(o.label);
