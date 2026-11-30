@@ -1,3 +1,6 @@
+# secrets (API keys)
+.env
+
 # local models and environments (downloaded by setup.ps1)
 server/.venv/
 server/models/

@@ -155,7 +155,7 @@ async function realAudio() {
   await page.mouse.click(width - 70, height - 82);
   const line = await Promise.race([heard, new Promise((res) => setTimeout(() => res('(timeout)'), 40000))]);
   console.log('   ', line, `after ${((Date.now() - t0) / 1000).toFixed(1)}s`);
-  check('microphone audio transcribed by local Whisper', /नाम/.test(line) && /रा?मेश|ramesh/i.test(line), line.split('| A:')[1]);
+  check('microphone audio transcribed by local Whisper', /नाम|naam/i.test(line) && /रा?मेश|ramesh/i.test(line), line.split('| A:')[1]);
   await ctx.close();
 }
 

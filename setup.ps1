@@ -14,19 +14,8 @@ if (Get-Command uv -ErrorAction SilentlyContinue) {
 }
 $py = Join-Path $server '.venv\Scripts\python.exe'
 
-Write-Host '2/4 Local voices (sherpa-onnx)'
-New-Item -ItemType Directory -Force $models | Out-Null
-foreach ($m in 'vits-piper-hi_IN-priyamvada-medium', 'vits-piper-en_GB-cori-medium', 'vits-coqui-bn-custom_female', 'vits-mimic3-gu_IN-cmu-indic_low') {
-    if (-not (Test-Path (Join-Path $models $m))) {
-        $tar = Join-Path $models "$m.tar.bz2"
-        Invoke-WebRequest "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$m.tar.bz2" -OutFile $tar
-        tar -xjf $tar -C $models
-        Remove-Item $tar
-    }
-}
-
-Write-Host '3/4 Whisper large-v3-turbo'
-& $py -c "from faster_whisper import download_model; download_model('large-v3-turbo', cache_dir=r'$models\whisper')"
+Write-Host '2/4 Voices (Kokoro, sherpa-onnx) and 3/4 Whisper (Hinglish Apex + multilingual turbo)'
+& $py (Join-Path $server 'get_models.py')
 
 Write-Host '4/4 Local LLM (Ollama gemma3:4b)'
 if (-not (Get-Command ollama -ErrorAction SilentlyContinue)) { winget install --id Ollama.Ollama -e --accept-source-agreements --accept-package-agreements }

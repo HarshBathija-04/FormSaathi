@@ -330,6 +330,27 @@
     const s = (S.lang === 'en' && fileField(f) && fileField(f).explain) || f.help;
     return s ? { text: s, say: s } : t('noExplain', { name: fieldName(f), nameSay: fieldNameSay(f) });
   }
+  // "Why is this needed?" / "What is this form for?": the helper reads the live page (ScrapingDog when a key is set,
+  // else the page text already read here) and the local LLM answers. Falls back to the prepared explanation.
+  async function askAbout(f, heard) {
+    const wait = t('checking');
+    ui.question(wait.text);
+    const speaking = speak(wait);
+    try {
+      const u = S.understanding[uLang(S.lang)];
+      const a = await bg('ask', {
+        body: {
+          lang: uLang(S.lang), question: heard, url: location.href, field: f ? fieldMeta(f) : null,
+          purpose: (u && u.purpose) || S.userPurpose || '', pages: S.pages || [],
+        },
+      });
+      await speaking;
+      if (a.answer) { if (a.source === 'scrapingdog') ui.badge('Web'); return pair(a.answer); }
+    } catch (e) { console.warn('FormSaathi: could not answer from the website:', e.message); }
+    await speaking;
+    return f ? explanation(f) : t('noExplain', { name: '', nameSay: '' });
+  }
+
   function why(f) {
     const u = U(f);
     if (u && u.why) return t('why', { why: show(u.why), whySay: u.why });
@@ -368,6 +389,14 @@
     return null;
   }
 
+  // The Hinglish recogniser writes phone/PIN digits as words ("nau aath saat").
+  const DIGIT_WORDS = new Map(Object.entries({
+    zero: 0, shunya: 0, shoonya: 0, shoony: 0, shuny: 0, sunya: 0, one: 1, ek: 1, two: 2, do: 2, three: 3, teen: 3, tin: 3, four: 4, char: 4, chaar: 4,
+    five: 5, panch: 5, paanch: 5, paach: 5, six: 6, chhah: 6, chhe: 6, chah: 6, che: 6, cheh: 6, chhai: 6, seven: 7,
+    saat: 7, sat: 7, eight: 8, aath: 8, ath: 8, aat: 8, nine: 9, nau: 9, 'शून्य': 0, 'एक': 1, 'दो': 2, 'तीन': 3, 'चार': 4,
+    'पांच': 5, 'पाँच': 5, 'छह': 6, 'छः': 6, 'सात': 7, 'आठ': 8, 'नौ': 9,
+  }).map(([w, d]) => [w, String(d)]));
+
   function quickIntent(raw, f, stage) {
     const n = norm(raw);
     if (!n) return { intent: 'unclear' };
@@ -387,8 +416,9 @@
     if (cmd) return { intent: cmd };
     if (f && isNumeric(f)) {
       const joinDigits = f.kind === 'tel' || /pin|zip|postal|mobile|phone/i.test(`${f.label} ${f.el.name}`);
-      const groups = n.match(joinDigits ? /\d[\d ]*\d|\d/g : /\d+/g);
-      const words = n.replace(/\d/g, '').trim().split(/\s+/).filter(Boolean).length;
+      const said = joinDigits ? n.split(' ').map((w) => DIGIT_WORDS.get(w) ?? w).join(' ') : n;
+      const groups = said.match(joinDigits ? /\d[\d ]*\d|\d/g : /\d+/g);
+      const words = said.replace(/\d/g, '').trim().split(/\s+/).filter(Boolean).length;
       if (groups && words <= 6) {
         return { intent: stage === 'confirm' ? 'correction' : 'answer', value: groups[groups.length - 1].replace(/ /g, ''), confidence: 0.9 };
       }
@@ -685,7 +715,7 @@
       }
       const a = await interpret(f, h.text, 'answer');
       switch (a.intent) {
-        case 'explain': prompt = I.join(explanation(f), q); continue;
+        case 'explain': prompt = I.join(await askAbout(f, h.text), q); continue;
         case 'repeat': prompt = q; continue;
         case 'back': return { back: true };
         case 'goto': { const k = findField(a.target); if (k) return { goto: k }; prompt = t('notHeard'); continue; }
@@ -746,7 +776,7 @@
       if (a.intent === 'back') return { back: true };
       if (a.intent === 'goto') { const k = findField(a.target); if (k) return { goto: k }; }
       if (a.intent === 'stop') throw new Stop();
-      if (a.intent === 'explain') { const e = explanation(f); ui.question(e.text); await speak(e); }
+      if (a.intent === 'explain') { const e = await askAbout(f, h.text); ui.question(e.text); await speak(e); }
     }
     return { prompt: t('reAsk') };
   }
@@ -917,6 +947,7 @@
   .x { border: 0; background: #f1f5f9; border-radius: 50%; width: 34px; height: 34px; cursor: pointer; font-size: 16px; color: #334155; }
   .badge { display: inline-block; margin-top: 8px; font-size: 13px; font-weight: 600; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 2px 10px; border-radius: 999px; }
   .badge.User { background: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
+  .badge.Web { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
   .badge.Labels { background: #fef3c7; color: #92400e; border-color: #fde68a; }
   .purpose { font-size: 14px; color: #475569; margin: 6px 0 0; }
   .progress { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-weight: 700; color: #1e3a8a; }
