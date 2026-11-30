@@ -307,11 +307,10 @@
       b.setAttribute("aria-pressed", String(paused));
     });
   })();
-  const host = location.hostname;
-  const proto = location.protocol;
-  document.getElementById('bank').href = `${proto}//${host}:8081/apply`;
-  document.getElementById('bank2').href = `${proto}//${host}:8081/apply`;
-  document.getElementById('hosp').href = `${proto}//${host}:8082/register`;
+  // filled in by the server: this host's demo ports locally, the hosted addresses when deployed
+  document.getElementById('bank').href = '{{BANK_URL}}/apply';
+  document.getElementById('bank2').href = '{{BANK_URL}}/apply';
+  document.getElementById('hosp').href = '{{HOSPITAL_URL}}/register';
   const row = (id, cls, text) => { const r = document.getElementById(id); r.hidden = false; r.className = 'srow ' + cls; r.textContent = text; };
   fetch('/api/health').then(r => r.json()).then(h => {
     row('sServer', 'on', 'Server running');

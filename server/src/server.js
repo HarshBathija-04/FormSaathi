@@ -24,12 +24,15 @@ const MIME = {
   ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8", ".pdf": "application/pdf",
 };
 
-function apiBase(req) {
-  if (process.env.PUBLIC_API_URL) return process.env.PUBLIC_API_URL.replace(/\/$/, "");
+// Each site's public address: from the environment when hosted (a bare host gets https://), else this host + its port.
+function siteUrl(req, envName, port) {
+  const set = process.env[envName];
+  if (set) return (/^https?:\/\//.test(set) ? set : `https://${set}`).replace(/\/$/, "");
   const host = (req.headers.host || "localhost").replace(/:\d+$/, "");
   const proto = req.headers["x-forwarded-proto"] || "http";
-  return `${proto}://${host}:${PORT_API}`;
+  return `${proto}://${host}:${port}`;
 }
+const apiBase = (req) => siteUrl(req, "PUBLIC_API_URL", PORT_API);
 
 function send(res, status, body, type = "text/plain; charset=utf-8", extra = {}) {
   res.writeHead(status, { "Content-Type": type, "X-Content-Type-Options": "nosniff", ...extra });
@@ -46,7 +49,11 @@ function serveStatic(req, res, baseDir, { inject = false } = {}) {
     if (err) return send(res, 404, "<h1>404 — page not found</h1>", MIME[".html"]);
     const ext = path.extname(file);
     let body = data;
-    if (inject && ext === ".html") body = data.toString("utf8").replaceAll("{{FORMSAATHI_API}}", apiBase(req));
+    if (inject && ext === ".html") {
+      body = data.toString("utf8").replaceAll("{{FORMSAATHI_API}}", apiBase(req))
+        .replaceAll("{{BANK_URL}}", siteUrl(req, "BANK_URL", PORT_BANK))
+        .replaceAll("{{HOSPITAL_URL}}", siteUrl(req, "HOSPITAL_URL", PORT_HOSPITAL));
+    }
     send(res, 200, body, MIME[ext] || "application/octet-stream", {
       "Access-Control-Allow-Origin": "*",
       "Cache-Control": "no-store",
@@ -142,8 +149,17 @@ function start(port, handler, name) {
   }).listen(port, "0.0.0.0", () => console.log(`[FormSaathi] ${name} → http://localhost:${port}`));
 }
 
-start(PORT_API, apiHandler, "Main screen + API");
-start(PORT_BANK, (q, s) => serveStatic(q, s, path.join(ROOT, "demo-sites", "gramin-bank"), { inject: true }), "Demo 1: Gramin Bank (with context file)");
-start(PORT_HOSPITAL, (q, s) => serveStatic(q, s, path.join(ROOT, "demo-sites", "sehat-hospital"), { inject: true }), "Demo 2: Sehat Hospital (no context file)");
+const SITES = {
+  api: [PORT_API, apiHandler, "Main screen + API"],
+  bank: [PORT_BANK, (q, s) => serveStatic(q, s, path.join(ROOT, "demo-sites", "gramin-bank"), { inject: true }), "Demo 1: Gramin Bank (with context file)"],
+  hospital: [PORT_HOSPITAL, (q, s) => serveStatic(q, s, path.join(ROOT, "demo-sites", "sehat-hospital"), { inject: true }), "Demo 2: Sehat Hospital (no context file)"],
+};
+// Hosts that give each service one port (e.g. Render): SITE=api|bank|hospital serves just that site on $PORT.
+const SITE = process.env.SITE || "";
+if (SITE && !SITES[SITE]) throw new Error(`SITE must be one of: ${Object.keys(SITES).join(", ")}`);
+for (const [key, [port, handler, name]] of Object.entries(SITES)) {
+  if (!SITE) start(port, handler, name);
+  else if (SITE === key) start(Number(process.env.PORT || port), handler, name);
+}
 console.log(`[FormSaathi] Site reader: ${scraperConfigured() ? "Scrapingdog (server-side)" : "user's browser (SCRAPINGDOG_API_KEY not set)"}`);
 console.log(`[FormSaathi] AI summarizer: ${llmConfigured() ? `on (${modelName()})` : "API key not set — built-in reader in use"}`);

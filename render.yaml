@@ -1,0 +1,46 @@
+# Render Blueprint: the live demo as three free web services from the same Docker image.
+# Render gives each service one port, so SITE picks which site a service serves on $PORT.
+# Keys are optional: without them the app runs with the built-in form reader ("key not set").
+services:
+  - type: web
+    name: formsaathi-api # main screen + summarizer API + "Try FormSaathi" scripts
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: SITE
+        value: api
+      - key: GROQ_API_KEY
+        sync: false
+      - key: SCRAPINGDOG_API_KEY
+        sync: false
+      - key: BANK_URL
+        fromService: { type: web, name: formsaathi-bank, property: host }
+      - key: HOSPITAL_URL
+        fromService: { type: web, name: formsaathi-hospital, property: host }
+
+  - type: web
+    name: formsaathi-bank # demo 1: Gramin Bank (has /.well-known/formsaathi.json)
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    plan: free
+    envVars:
+      - key: SITE
+        value: bank
+      - key: PUBLIC_API_URL
+        fromService: { type: web, name: formsaathi-api, property: host }
+
+  - type: web
+    name: formsaathi-hospital # demo 2: Sehat Hospital (no context file)
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    plan: free
+    envVars:
+      - key: SITE
+        value: hospital
+      - key: PUBLIC_API_URL
+        fromService: { type: web, name: formsaathi-api, property: host }
