@@ -21,7 +21,7 @@ const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
   ".xml": "application/xml; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
-  ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8", ".pdf": "application/pdf",
+  ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8", ".pdf": "application/pdf", ".zip": "application/zip",
 };
 
 // Each site's public address: from the environment when hosted (a bare host gets https://), else this host + its port.

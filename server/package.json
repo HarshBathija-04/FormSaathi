@@ -7,6 +7,7 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
+    "zip-extension": "git archive --format=zip --prefix=FormSaathi-extension/ -o public/FormSaathi-extension.zip HEAD:extension",
     "test": "node --test test/parser.test.js test/security.test.js test/scraper.test.js"
   },
   "engines": {

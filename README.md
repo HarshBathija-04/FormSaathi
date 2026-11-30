@@ -32,10 +32,12 @@ Locally you can also put `GROQ_API_KEY=...` (and `SCRAPINGDOG_API_KEY=...`) in a
 
 Without Docker: `cd server && npm install && npm start` (Node 20+).
 
+After changing `extension/`, commit it and run `cd server && npm run zip-extension` to rebuild the download ZIP (it packs the last commit).
+
 ### Install the extension (about 2 minutes, desktop Chrome)
-1. [Download the code as a ZIP](https://github.com/HarshBathija-04/FormSaathi/archive/refs/heads/main.zip) and unzip it (or clone the repo).
+1. [Download the extension ZIP](https://formsaathi-api.onrender.com/FormSaathi-extension.zip) (only the extension, ~100 KB) and unzip it. If you cloned the repo, use the [`extension/`](extension) folder instead.
 2. Open `chrome://extensions` and switch on **Developer mode** (top right).
-3. Click **Load unpacked** and select the [`extension/`](extension) folder (the one with `manifest.json`).
+3. Click **Load unpacked** and select the unzipped `FormSaathi-extension` folder (the one with `manifest.json`).
 4. Pin FormSaathi from Chrome's puzzle menu and open it. Set the server to `https://formsaathi-api.onrender.com/` (or leave it empty if you run the server yourself on `http://localhost:8080`). Press Enter, click **Allow** if Chrome asks, and pick your language.
 5. Open any page with a form. Tap the orange mic, allow the microphone and talk.
 
