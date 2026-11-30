@@ -68,9 +68,13 @@
   };
   const MULT = { hundred: 100, sau: 100, "सौ": 100, thousand: 1000, hazaar: 1000, hazar: 1000, "हज़ार": 1000, "हजार": 1000, lakh: 100000, lac: 100000, "लाख": 100000, crore: 10000000, karod: 10000000, "करोड़": 10000000 };
 
+  // "likh do" / "bhar do" / "लिख दो" = "write / fill it in": that "do" is a verb, not the number 2
+  const VERB_DO = /(^|\s)(likh|likho|bhar|daal|dal|kar|de|rakh|लिख|भर|डाल|कर|दे|रख)\s+(do|dijiye|dijie|dena|दो|दीजिए|दीजिये|देना)(?=\s|$)/g;
+  const numText = (text) => norm(text).replace(VERB_DO, "$1");
+
   // "thirty five" → "35", "50 hazaar" → "50000"
   function wordsToNumbers(text) {
-    const toks = norm(text).replace(/(\d),(\d)/g, "$1$2").split(" ");
+    const toks = numText(text).replace(/(\d),(\d)/g, "$1$2").split(" ");
     const out = [];
     let total = null, cur = 0;
     const flush = () => { if (total !== null) { out.push(String(total + cur)); total = null; cur = 0; } };
@@ -97,7 +101,7 @@
 
   // phone/PIN: every spoken digit counts, "double five" → 55
   function spokenDigits(text) {
-    const toks = norm(text).replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/);
+    const toks = numText(text).replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/);
     let s = "", rep = 1;
     for (const tk of toks) {
       if (tk === "double" || tk === "dabal") { rep = 2; continue; }

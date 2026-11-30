@@ -193,3 +193,13 @@ test("name: spelled letters become the name, and names get their usual spelling"
   // and is read back letter by letter
   assert.match(P.extract(F("name"), "p o o j a").speak, /P, O, O, J, A/);
 });
+
+test("'likh do' / 'bhar do' is a verb, not the number 2", () => {
+  assert.equal(P.extract(F("phone"), "mera number 9876543210 likh do").value, "9876543210");
+  assert.equal(P.extract(F("phone"), "98765 43210 bhar do").value, "9876543210");
+  assert.equal(P.extract(F("number", { label: "Age" }), "45 likh do").value, "45");
+  assert.equal(P.extract(F("pincode"), "466116 daal do").value, "466116");
+  assert.equal(P.extract(F("number", { label: "Age" }), "४५ लिख दो").value, "45");
+  // a real "do" (2) still counts
+  assert.equal(P.extract(F("phone"), "nau aath saat chhe paanch chaar teen do ek shunya").value, "9876543210");
+});

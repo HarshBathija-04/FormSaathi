@@ -593,7 +593,8 @@
     if (missing) { ui.note(T("cannotSkip")); return jumpTo(missing, "review"); }
     st.mode = "done";
     ui.summary(null);
-    await prompt(T("submitted"), { listen: false });
+    // Stop / Pause / Close while "submitting…" is spoken cancels the submit
+    if (!(await prompt(T("submitted"), { listen: false }))) { if (st.mode === "done") st.mode = "review"; return; }
     const form = st.submitBtn?.form || st.fields[0]?.el.form;
     S.unhighlight();
     st.answers.clear();

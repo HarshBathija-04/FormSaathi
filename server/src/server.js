@@ -120,7 +120,8 @@ async function apiHandler(req, res) {
 
 function start(port, handler, name) {
   http.createServer((req, res) => {
-    Promise.resolve(handler(req, res)).catch((e) => send(res, 500, String(e)));
+    // .then() so a synchronous throw (e.g. a malformed %-escape in the URL) is caught too
+    Promise.resolve().then(() => handler(req, res)).catch((e) => send(res, 500, String(e)));
   }).listen(port, "0.0.0.0", () => console.log(`[FormSaathi] ${name} → http://localhost:${port}`));
 }
 
