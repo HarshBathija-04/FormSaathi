@@ -32,7 +32,7 @@ Locally you can also put `GROQ_API_KEY=...` (and `SCRAPINGDOG_API_KEY=...`) in a
 
 Without Docker: `cd server && npm install && npm start` (Node 20+).
 
-After changing `extension/`, commit it and run `cd server && npm run zip-extension` to rebuild the download ZIP (it packs the last commit).
+Docker builds package the extension automatically. To build the download ZIP locally, commit the extension changes and run `cd server && npm run zip-extension`.
 
 ### Install the extension (about 2 minutes, desktop Chrome)
 1. [Download the extension ZIP](https://formsaathi-api.onrender.com/FormSaathi-extension.zip) (only the extension, ~100 KB) and unzip it. If you cloned the repo, use the [`extension/`](extension) folder instead.
@@ -105,7 +105,6 @@ server/                         Node 20+, no framework
 demo-sites/
   gramin-bank/                  with .well-known/formsaathi.json
   sehat-hospital/               without a context file
-docs/                           pitch deck (HTML + PDF), demo video script
 ```
 
 **Why this stack (fast responses):** speech runs in the browser, and answer parsing is local with no network round trip per answer. The only server call is one summarization per form, made in parallel with the greeting and cached for 30 minutes per site. The summarizer uses Claude (`claude-opus-5-5` at `effort: low` by default; set `FORMSAATHI_MODEL` / `FORMSAATHI_EFFORT` to change it). If it is slow or down, the conversation starts anyway after 9 s using the built-in reader.
@@ -148,8 +147,5 @@ The 9 parser test groups cover name extraction in Hindi and English, self-correc
 - Without an API key, questions come from templates and field labels, and explanations come only from the context file or the site's FAQ.
 - Multi-page "wizard" forms are handled one page at a time.
 
-## Deliverables
-- Demo video: https://youtu.be/MeehTBBJ8y4 (file: [docs/FormSaathi-demo.mp4](docs/FormSaathi-demo.mp4))
-- Live demo: https://formsaathi-api.onrender.com, hosted on Render from [render.yaml](render.yaml)
-- Pitch deck: [docs/FormSaathi-Pitch-Deck.pdf](docs/FormSaathi-Pitch-Deck.pdf) ([HTML source](docs/pitch-deck.html))
-- Demo video script: [docs/demo-video-script.md](docs/demo-video-script.md)
+## Live demo
+https://formsaathi-api.onrender.com is hosted on Render from [render.yaml](render.yaml).
