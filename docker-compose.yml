@@ -1,31 +1,25 @@
-# One command: docker compose up
-#   Helper (speech, voice, form understanding):  http://localhost:8765
-#   Demo bank (with a context file):              http://localhost:5501/open-account.html
-#   Demo hospital (no context file):              http://localhost:5502/register.html
-# Then load the "extension" folder in Chrome/Brave/Edge (chrome://extensions > Developer mode > Load unpacked).
-# It starts without any key. Put GROQ_API_KEY=... in .env (copy .env.example) for the AI that understands answers;
-# without it the panel says "key not set". Optional: SCRAPINGDOG_API_KEY=... to read live public pages.
-# First start downloads the speech and voice models (~1 GB). Speech and voice run on the CPU here.
 services:
-  helper:
-    build: ./server
-    env_file:
-      - path: .env
-        required: false
-    volumes: [models:/app/models]
-    ports: ["127.0.0.1:8765:8765"]
-
-  demo-bank:
-    image: python:3.12-alpine
-    command: ["python", "-m", "http.server", "5501", "--directory", "/site"]
-    volumes: ["./demo-sites/gramin-bank:/site:ro"]
-    ports: ["127.0.0.1:5501:5501"]
-
-  demo-hospital:
-    image: python:3.12-alpine
-    command: ["python", "-m", "http.server", "5502", "--directory", "/site"]
-    volumes: ["./demo-sites/city-hospital:/site:ro"]
-    ports: ["127.0.0.1:5502:5502"]
-
-volumes:
-  models:
+  formsaathi:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    ports:
+      - "8080:8080" # main screen + summarizer API
+      - "8081:8081" # demo site 1: Gramin Bank (with /.well-known/formsaathi.json)
+      - "8082:8082" # demo site 2: Sehat Hospital (no context file)
+    environment:
+      # Optional. Without a key the app still starts and the voice flow works
+      # (it uses the built-in form reader and shows "API key not set").
+      # Groq is used for field explanations when GROQ_API_KEY is set; Claude otherwise.
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - GROQ_MODEL=${GROQ_MODEL:-openai/gpt-oss-120b}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - FORMSAATHI_MODEL=${FORMSAATHI_MODEL:-claude-opus-5-5}
+      - FORMSAATHI_EFFORT=${FORMSAATHI_EFFORT:-low}
+      # Optional. With a Scrapingdog key the server reads public form websites
+      # (context file, homepage, sitemap, help pages) instead of the user's browser.
+      - SCRAPINGDOG_API_KEY=${SCRAPINGDOG_API_KEY:-}
+      - SCRAPINGDOG_DYNAMIC=${SCRAPINGDOG_DYNAMIC:-false}
+      # Set when hosting publicly, e.g. https://api.example.com
+      - PUBLIC_API_URL=${PUBLIC_API_URL:-}
+    restart: unless-stopped

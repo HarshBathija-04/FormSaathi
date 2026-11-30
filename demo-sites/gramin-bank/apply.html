@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open a Savings Account — Gramin Sahayak Bank</title>
+<meta name="description" content="Apply online to open a savings bank account with Gramin Sahayak Bank. Zero balance basic account available.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="trybar"><div class="wrap">FormSaathi demo site 1 (has a context file). Extension not installed?
+  <button type="button" id="tryFs">Try FormSaathi on this page</button></div></div>
+<header><div class="wrap"><div class="logo">Gramin <span>Sahayak</span> Bank</div>
+<nav><a href="/">Home</a><a href="/apply">Open Account</a><a href="/about">About</a><a href="/faq">FAQ</a><a href="/help">How to Apply</a><a href="/contact">Contact</a></nav></div></header>
+<main><div class="wrap">
+  <div class="card">
+    <h1>Savings Account Opening Form (KYC)</h1>
+    <p class="muted">Form SB-1 · Fill all mandatory fields marked <span class="req">*</span>. Keep your Aadhaar and a mobile phone ready.</p>
+    <div class="notice">BSBDA (Basic Savings Bank Deposit Account) needs no minimum balance. Guardian details are required only for minors (below 18 years).</div>
+  </div>
+  <form id="sb1" class="card" action="/thanks" method="get" novalidate>
+    <div class="row">
+      <div class="field full"><label for="fullName">Full name of applicant (as per ID proof) <span class="req">*</span></label>
+        <input type="text" id="fullName" name="fullName" required autocomplete="name"></div>
+      <div class="field"><label for="fatherName">Father's / Spouse's name <span class="req">*</span></label>
+        <input type="text" id="fatherName" name="fatherName" required></div>
+      <div class="field"><label for="dob">Date of birth <span class="req">*</span></label>
+        <input type="date" id="dob" name="dob" required></div>
+      <div class="field"><label for="age">Age (completed years) <span class="req">*</span></label>
+        <input type="number" id="age" name="age" min="0" max="120" required></div>
+      <div class="field"><fieldset><legend>Gender <span class="req">*</span></legend>
+        <label class="opt"><input type="radio" name="gender" value="M" required> Male</label>
+        <label class="opt"><input type="radio" name="gender" value="F"> Female</label>
+        <label class="opt"><input type="radio" name="gender" value="T"> Transgender</label></fieldset></div>
+      <div class="field"><label for="mobile">Mobile number <span class="req">*</span></label>
+        <input type="tel" id="mobile" name="mobile" required aria-describedby="mobileHelp">
+        <small class="help" id="mobileHelp">10-digit number. SMS alerts and OTP will be sent here.</small></div>
+      <div class="field"><label for="aadhaar">Aadhaar number <span class="req">*</span></label>
+        <input type="text" id="aadhaar" name="aadhaar" inputmode="numeric" required>
+        <small class="help">12-digit UID. Used for e-KYC.</small></div>
+      <div class="field full"><label for="address">Permanent address <span class="req">*</span></label>
+        <textarea id="address" name="address" required placeholder="House no., village / street, post office, district, state"></textarea></div>
+      <div class="field"><label for="pincode">PIN code <span class="req">*</span></label>
+        <input type="text" id="pincode" name="pincode" inputmode="numeric" required></div>
+      <div class="field"><label for="occupation">Occupation <span class="req">*</span></label>
+        <select id="occupation" name="occupation" required>
+          <option value="">-- Select --</option>
+          <option value="farmer">Farmer / Agriculture</option>
+          <option value="salaried">Salaried (private / govt job)</option>
+          <option value="self">Self-employed / Business</option>
+          <option value="labour">Daily wage worker</option>
+          <option value="student">Student</option>
+          <option value="homemaker">Homemaker</option>
+          <option value="retired">Retired / Pensioner</option>
+        </select></div>
+      <div class="field" id="employerWrap" hidden><label for="employer">Name of employer</label>
+        <input type="text" id="employer" name="employer"></div>
+      <div class="field"><label for="income">Gross annual income <span class="req">*</span></label>
+        <select id="income" name="income" required>
+          <option value="">-- Select --</option>
+          <option value="lt1">Below ₹1 lakh</option>
+          <option value="1to5">₹1 lakh – ₹5 lakh</option>
+          <option value="5to10">₹5 lakh – ₹10 lakh</option>
+          <option value="gt10">Above ₹10 lakh</option>
+        </select></div>
+      <div class="field"><fieldset><legend>Type of account <span class="req">*</span></legend>
+        <label class="opt"><input type="radio" name="accountType" value="bsbda" required> Basic Savings (BSBDA – zero balance)</label>
+        <label class="opt"><input type="radio" name="accountType" value="regular"> Regular Savings</label></fieldset></div>
+      <div class="field"><label for="guardian">Guardian name (for minors)</label>
+        <input type="text" id="guardian" name="guardian"></div>
+      <div class="field"><label for="nominee">Nominee name</label>
+        <input type="text" id="nominee" name="nominee">
+        <small class="help">Person who receives the money if something happens to you. Optional but recommended.</small></div>
+      <div class="field"><label for="netbankingPassword">Create net-banking password</label>
+        <input type="password" id="netbankingPassword" name="netbankingPassword" autocomplete="new-password"></div>
+      <div class="field full"><label class="opt"><input type="checkbox" id="declare" name="declare" required>
+        I declare that the information given above is true and I agree to the bank's terms (KYC declaration). <span class="req">*</span></label></div>
+    </div>
+    <p style="margin-top:22px"><button class="btn" type="submit">Submit application</button></p>
+  </form>
+</div></main>
+<footer><div class="wrap">Gramin Sahayak Bank is a fictional bank built for the FormSaathi demo. Do not enter real personal data.</div></footer>
+<script>
+  // Site's own logic: employer field only for salaried applicants.
+  const occ = document.getElementById('occupation');
+  occ.addEventListener('change', () => { document.getElementById('employerWrap').hidden = occ.value !== 'salaried'; });
+  document.getElementById('tryFs').onclick = () => {
+    const s = document.createElement('script'); s.src = '{{FORMSAATHI_API}}/ext/demo-loader.js'; document.body.appendChild(s);
+  };
+</script>
+</body>
+</html>

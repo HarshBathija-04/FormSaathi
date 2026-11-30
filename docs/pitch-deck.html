@@ -1,198 +1,527 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>FormSaathi pitch deck</title>
-<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@500;600&family=Figtree:wght@400;600;700;800&display=swap" rel="stylesheet">
+<title>FormSaathi Pitch Deck</title>
 <style>
   @page { size: 1280px 720px; margin: 0; }
-  /* Theme: Wispr Flow paper + serif, Scaler blue + navy, ScrapingDog green. */
-  :root { --ink: #1a1a1a; --muted: #5c5c57; --brand: #011a53; --blue: #004ce5; --accent: #ff6c4c; --green: #1f6b51; --lav: #f0d7ff; --line: #e4e4d0; --soft: #ffffeb; }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 22px/1.45 Figtree, "Segoe UI", "Nirmala UI", system-ui, sans-serif; color: var(--ink); background: #fff; }
-  section::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: linear-gradient(90deg, var(--blue) 0 34%, var(--lav) 34% 67%, #3ea380 67%); }
-  section:first-child { background: var(--brand); color: #fff; } section:first-child h1 { color: #fff; } section:first-child .lead, section:first-child .foot { color: #d8dcf0; } section:first-child .kicker { color: var(--lav); } section:first-child .quote { color: #fff; }
-  section { width: 1280px; height: 720px; padding: 56px 72px; page-break-after: always; position: relative; overflow: hidden; }
-  section:last-child { page-break-after: auto; }
-  h1 { font-family: "EB Garamond", Georgia, serif; font-weight: 500; font-size: 74px; line-height: 1.02; margin: 0 0 18px; color: var(--brand); letter-spacing: -1px; }
-  h2 { font-family: "EB Garamond", Georgia, serif; font-weight: 500; font-size: 44px; line-height: 1.1; margin: 0 0 24px; color: var(--brand); }
-  h3 { font-size: 24px; margin: 0 0 8px; color: var(--ink); }
-  p { margin: 0 0 14px; }
-  ul { margin: 0; padding-left: 26px; }
-  li { margin: 0 0 10px; }
-  .kicker { font-size: 18px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--blue); margin-bottom: 14px; }
-  .lead { font-size: 27px; color: var(--muted); max-width: 1000px; }
-  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
-  .cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
-  .card { background: var(--soft); border: 1px solid var(--line); border-top: 4px solid var(--blue); border-radius: 0; padding: 20px 22px; font-size: 20px; }
-  .num { font-size: 40px; font-weight: 800; color: var(--blue); line-height: 1.05; margin-bottom: 8px; }
-  table { width: 100%; border-collapse: collapse; font-size: 18px; }
-  th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
-  th { color: var(--green); font-size: 16px; text-transform: uppercase; letter-spacing: 1px; }
-  .foot { position: absolute; left: 72px; right: 72px; bottom: 26px; font-size: 15px; color: var(--muted); display: flex; justify-content: space-between; }
-  .quote { font-size: 28px; font-weight: 600; color: var(--ink); border-left: 6px solid var(--lav); padding-left: 20px; margin: 26px 0 0; }
-  .flow { display: flex; gap: 14px; align-items: stretch; margin-top: 10px; }
-  .flow .card { flex: 1; font-size: 18px; }
-  .arrow { align-self: center; font-size: 30px; color: var(--accent); }
-  code { font-size: 0.9em; }
-  .tight { font-size: 18px; padding-top: 44px; }
-  .tight h2 { font-size: 38px; margin-bottom: 16px; }
-  .tight table { font-size: 15.5px; }
-  .tight th, .tight td { padding: 7px 10px; }
-  .tight .flow .card { font-size: 16px; padding: 16px; }
-  .tight .flow h3 { font-size: 20px; }
+  :root {
+    --indigo: #1e1b6b;
+    --indigo-2: #312e81;
+    --indigo-soft: #eef0ff;
+    --saffron: #f2780c;
+    --saffron-soft: #fff3e6;
+    --ink: #14142b;
+    --muted: #4a4a68;
+    --green: #127a3a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #ffffff; color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, "Nirmala UI", "Mangal", sans-serif;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slide {
+    width: 1280px; height: 720px; overflow: hidden; position: relative;
+    padding: 44px 64px 40px 64px;
+    page-break-after: always; break-after: page;
+    background: #fff;
+    border-left: 14px solid var(--indigo);
+  }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+  .slide::after { /* saffron accent strip at the top */
+    content: ""; position: absolute; left: 0; top: 0; width: 220px; height: 8px; background: var(--saffron);
+  }
+  .num { position: absolute; right: 40px; bottom: 22px; font-size: 16px; color: var(--muted); font-weight: 600; }
+  .brand { position: absolute; left: 64px; bottom: 22px; font-size: 16px; color: var(--muted); font-weight: 600; }
+  .brand b { color: var(--saffron); }
+  .kicker { font-size: 18px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--saffron); margin-bottom: 6px; }
+  h1 { font-size: 64px; line-height: 1.05; color: var(--indigo); font-weight: 800; }
+  h2 { font-size: 40px; line-height: 1.12; color: var(--indigo); font-weight: 800; margin-bottom: 20px; }
+  h3 { font-size: 24px; color: var(--indigo); font-weight: 700; margin-bottom: 8px; }
+  p, li { font-size: 24px; line-height: 1.34; }
+  ul { list-style: none; }
+  ul li { position: relative; padding-left: 26px; margin-bottom: 9px; }
+  ul li::before { content: ""; position: absolute; left: 2px; top: 11px; width: 10px; height: 10px; border-radius: 2px; background: var(--saffron); }
+  ul.tight li { margin-bottom: 6px; font-size: 21px; }
+  ul.sm li { font-size: 22px; margin-bottom: 8px; }
+  b, strong { color: var(--indigo); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
+  .cols-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 22px; }
+  .card { background: var(--indigo-soft); border-radius: 14px; padding: 18px 22px; }
+  .card.s { background: var(--saffron-soft); }
+  .card p, .card li { font-size: 22px; }
+  .quote { font-size: 30px; font-weight: 800; color: var(--indigo); border-left: 8px solid var(--saffron); padding: 8px 0 8px 22px; margin-top: 16px; }
+  .note { font-size: 17px; color: var(--muted); margin-top: 10px; }
+  .tag { display: inline-block; font-size: 16px; font-weight: 700; padding: 3px 12px; border-radius: 999px; background: var(--indigo); color: #fff; margin-right: 6px; }
+  .tag.s { background: var(--saffron); }
+  .tag.g { background: var(--green); }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: .92em; background: #f1f1f7; padding: 1px 6px; border-radius: 5px; color: var(--indigo-2); }
+
+  /* Title slide */
+  .title-slide { background: var(--indigo); border-left: 14px solid var(--saffron); color: #fff; padding: 80px 90px; }
+  .title-slide::after { display: none; }
+  .title-slide h1 { color: #fff; font-size: 92px; }
+  .title-slide h1 span { color: var(--saffron); }
+  .title-slide .sub { font-size: 34px; font-weight: 600; margin-top: 18px; color: #fff; }
+  .title-slide .tagline { font-size: 40px; font-weight: 800; margin-top: 46px; color: #ffd8b0; }
+  .title-slide .langs { margin-top: 40px; font-size: 24px; color: #e3e4ff; }
+  .title-slide .langs .tag { font-size: 22px; padding: 6px 18px; background: #fff; color: var(--indigo); }
+  .title-slide .num, .title-slide .brand { color: #c9cbf5; }
+
+  /* Steps */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .step { background: var(--indigo-soft); border-radius: 14px; padding: 14px 18px; min-height: 160px; }
+  .step .n { display: inline-block; width: 34px; height: 34px; line-height: 34px; text-align: center; border-radius: 50%; background: var(--saffron); color: #fff; font-weight: 800; font-size: 19px; margin-bottom: 6px; }
+  .step p { font-size: 22px; line-height: 1.3; }
+  .strip { margin-top: 16px; background: var(--indigo); color: #fff; border-radius: 12px; padding: 12px 20px; font-size: 21px; font-weight: 600; }
+  .strip b { color: #ffd8b0; }
+
+  /* Stats */
+  .stat { background: var(--indigo-soft); border-radius: 14px; padding: 14px 18px; }
+  .stat .big { font-size: 44px; font-weight: 800; color: var(--saffron); line-height: 1.05; }
+  .stat .lbl { font-size: 20px; color: var(--ink); margin-top: 4px; line-height: 1.25; }
+
+  /* Architecture diagram */
+  .arch { display: grid; grid-template-columns: 1.1fr 1fr; gap: 28px; }
+  .box { border: 2px solid var(--indigo); border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; }
+  .box h3 { font-size: 21px; margin-bottom: 4px; }
+  .box p { font-size: 20px; line-height: 1.28; }
+  .box.s { border-color: var(--saffron); }
+
+  /* Closing */
+  .close-slide { background: var(--indigo); border-left: 14px solid var(--saffron); color: #fff; }
+  .close-slide::after { display: none; }
+  .close-slide h2 { color: #fff; }
+  .close-slide b, .close-slide strong { color: #ffd8b0; }
+  .close-slide li { color: #fff; }
+  .close-slide .card { background: #2c2985; }
+  .close-slide .card h3 { color: #ffd8b0; }
+  .close-slide code { background: #12104a; color: #ffd8b0; }
+  .close-slide .num, .close-slide .brand { color: #c9cbf5; }
+  table.dep { width:100%; border-collapse:collapse; font-size:17px; line-height:1.28; }
+  table.dep th { text-align:left; background:var(--indigo); color:#fff; padding:7px 10px; font-size:17px; }
+  table.dep td { padding:6px 10px; vertical-align:top; border-bottom:1px solid #d9dbf3; }
+  table.dep td:first-child { width:25%; }
+  table.dep td:nth-child(2) { width:27%; }
+  table.dep td span { font-size:14px; color:var(--muted); }
+  table.dep code { font-size:14px; }
+  p.strip { font-size:19px; }
+  .ar { display:grid; grid-template-columns: 1.55fr 112px 1.05fr 36px .8fr; gap:8px; align-items:stretch; }
+  .ar .col { border:2px solid var(--indigo); border-radius:12px; padding:8px 10px; background:#fafaff; }
+  .ar .colh { font-size:15px; font-weight:800; color:var(--indigo); text-transform:uppercase; letter-spacing:.03em; margin-bottom:6px; }
+  .ar .m { font-size:15.5px; line-height:1.25; background:var(--indigo-soft); border-radius:8px; padding:5px 8px; margin-bottom:5px; }
+  .ar .m.s { background:var(--saffron-soft); border:1.5px solid var(--saffron); }
+  .ar .m code { font-size:13px; }
+  .ar .priv { font-size:15px; font-weight:700; color:var(--green); margin-top:4px; }
+  .ar .arr { display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; font-size:13px; color:var(--muted); gap:2px; }
+  .ar .arr i { font-style:normal; font-size:30px; color:var(--saffron); font-weight:800; line-height:1; }
 </style>
 </head>
 <body>
 
-<section>
-  <div class="kicker">Scaler × Wispr Flow hackathon · working prototype</div>
-  <h1>FormSaathi<br>Fill any online form just by talking</h1>
-  <p class="lead">A browser extension that sits on any website, asks the form's questions one at a time in Hindi, Hinglish,
-    English or six more Indian languages, explains what each question means, and fills the form as the person answers.
-    Hearing and voice run on the user's own computer; the fast Groq LLM does the understanding.</p>
-  <div class="quote">"Aapki umar kitni hai?" → "Paintis." → "Aapki umar 35 hai, sahi?" → "Haan." → filled.</div>
-  <div class="foot"><span>FormSaathi (BoloForm)</span><span>github.com/HarshBathija-04/FormSaathi</span></div>
+<!-- 1. Title -->
+<section class="slide title-slide">
+  <div class="kicker" style="color:#ffd8b0">Hackathon pitch</div>
+  <h1>Form<span>Saathi</span></h1>
+  <p class="sub">Fill any online form by talking.</p>
+  <p class="tagline">&ldquo;The conversation is the form.&rdquo;</p>
+  <p class="langs"><span class="tag">Hindi</span> <span class="tag">English</span> <span class="tag">Hinglish</span> &nbsp;first &mdash; more Indian languages next</p>
+  <div class="brand">FormSaathi &middot; Chrome extension</div>
+  <div class="num">1</div>
 </section>
 
-<section>
-  <div class="kicker">1 · Problem</div>
-  <h2>Online forms shut out the people who most need the services behind them</h2>
+<!-- 2. Problem -->
+<section class="slide">
+  <div class="kicker">1 &middot; Problem</div>
+  <h2>Forms are written for people who already know how to fill them</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li>Everywhere: job, school admission, hospital registration, insurance, visa / tax, government scheme applications, bank KYC, sign-ups</li>
+        <li><b>Jargon</b> nobody explains: &ldquo;IFSC&rdquo;, &ldquo;nominee&rdquo;, &ldquo;permanent address&rdquo;</li>
+        <li><b>Hidden rules</b>: &ldquo;only if over 18&rdquo;, &ldquo;skip if self-employed&rdquo;</li>
+      </ul>
+    </div>
+    <div>
+      <div class="card s">
+        <h3>What happens today</h3>
+        <ul class="sm">
+          <li>People leave blanks or enter the wrong thing</li>
+          <li>Applications get rejected; people come back again</li>
+          <li>They pay middlemen &mdash; who sometimes get it wrong too</li>
+        </ul>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h3>Hidden cost for staff</h3>
+        <p>Clerks, nurses and admission officers lose hours re-explaining fields and typing for people.</p>
+      </div>
+    </div>
+  </div>
+  <div class="brand"><b>Form</b>Saathi</div><div class="num">2</div>
+</section>
+
+<!-- 3. Solution -->
+<section class="slide">
+  <div class="kicker">1 &middot; Solution</div>
+  <h2>How it works: six steps, all by voice</h2>
+  <div class="steps">
+    <div class="step"><div class="n">1</div><p><b>Open any form</b> in Chrome. No setup by the website needed.</p></div>
+    <div class="step"><div class="n">2</div><p><b>Tap the big mic</b> and say &ldquo;Help me fill this&rdquo; or &ldquo;Mujhe form bharna hai&rdquo;.</p></div>
+    <div class="step"><div class="n">3</div><p><b>It reads the form</b>: every field, label, help text and rule.</p></div>
+    <div class="step"><div class="n">4</div><p><b>One question at a time</b>, in your language. Scrolls to and highlights the field, fills it while you watch.</p></div>
+    <div class="step"><div class="n">5</div><p><b>Ask anything</b>: &ldquo;What does this mean?&rdquo;, &ldquo;Where do I find this number?&rdquo; &mdash; answered in one line. Skips what doesn't apply; <b>never guesses</b>.</p></div>
+    <div class="step"><div class="n">6</div><p><b>Reads everything back</b>, and submits only after you say a clear &ldquo;yes&rdquo;.</p></div>
+  </div>
+  <div class="strip">Passwords, OTPs, card and Aadhaar numbers: <b>always left for the user to type</b>.</div>
+  <div class="brand"><b>Form</b>Saathi</div><div class="num">3</div>
+</section>
+
+<!-- 4. Who it's for -->
+<section class="slide">
+  <div class="kicker">2 &middot; Who it's for</div>
+  <h2>Hundreds of millions are online but can't comfortably fill a form</h2>
+  <div class="cols" style="grid-template-columns: 1.05fr 1fr;">
+    <div>
+      <h3>Primary users</h3>
+      <ul class="sm">
+        <li>First-time internet users, rural users, elderly people</li>
+        <li>Low-literacy users and non-English speakers</li>
+        <li>People who find typing hard (vision, motor, age)</li>
+      </ul>
+      <h3 style="margin-top:10px">Also benefits</h3>
+      <ul class="sm">
+        <li><b>Secondary:</b> staff who help people fill forms</li>
+        <li><b>Tertiary:</b> organisations running forms &mdash; fewer wrong submissions</li>
+      </ul>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; align-content:start;">
+      <div class="stat"><div class="big">~900M</div><div class="lbl">internet users in India</div></div>
+      <div class="stat"><div class="big">~75&ndash;80%</div><div class="lbl">adult literacy</div></div>
+      <div class="stat"><div class="big">200M+</div><div class="lbl">adults who can't read / write comfortably</div></div>
+      <div class="stat"><div class="big">~500M</div><div class="lbl">people with Hindi as mother tongue</div></div>
+      <div class="stat" style="grid-column: span 2; background: var(--saffron-soft);"><div class="big" style="font-size:36px">1% of users &asymp; 9M people</div><div class="lbl">Example first target</div></div>
+    </div>
+  </div>
+  <p class="note">All figures are rough estimates, to be verified against Census / TRAI / NSO sources.</p>
+  <div class="brand"><b>Form</b>Saathi</div><div class="num">4</div>
+</section>
+
+<!-- 5. Why voice-first -->
+<section class="slide">
+  <div class="kicker">Why voice-first</div>
+  <h2>For these users, speaking is the only way in</h2>
   <div class="cols">
     <ul>
-      <li>Government schemes, bank accounts, hospital registration, scholarships and job applications have all moved online.</li>
-      <li>The forms are in English or formal Hindi, full of terms like "nominee", "guardian", "occupation" and "annual income range".</li>
-      <li>First-time internet users, elderly people and people who read with difficulty cannot fill them alone.</li>
+      <li>A text chatbot helper needs the <b>same reading and typing skills</b> these users lack</li>
+      <li>Works for <b>elders</b> and <b>people with disabilities</b></li>
+      <li><b>Faster for everyone</b> &mdash; speaking beats typing on a phone keyboard</li>
+      <li>People already ask a person to help them; FormSaathi is that helper, available any time</li>
     </ul>
-    <ul>
-      <li>So they pay an agent or cyber-café operator, often ₹20–₹100 per form, and wait.</li>
-      <li>They hand their Aadhaar, OTP and phone to a stranger, which opens the door to fraud.</li>
-      <li>A mistake in a field they did not understand gets the application rejected, and they start again.</li>
-    </ul>
+    <div>
+      <div class="card">
+        <h3>Not this</h3>
+        <p>A mic button bolted onto a form, so you dictate into one box at a time.</p>
+      </div>
+      <div class="card s" style="margin-top:14px">
+        <h3>This</h3>
+        <p>A guided conversation that asks, explains, checks and fills the whole form for you.</p>
+      </div>
+    </div>
   </div>
-  <div class="quote">Most people can explain their details perfectly in their own language. They just cannot type them into an English form.</div>
+  <p class="quote">Not a mic button on a form &mdash; the conversation is the form.</p>
+  <div class="brand"><b>Form</b>Saathi</div><div class="num">5</div>
 </section>
 
-<section>
-  <div class="kicker">1 · Solution</div>
-  <h2>A patient, private helper that talks the person through any form</h2>
-  <div class="cols">
-    <ul>
-      <li><b>Works on any website:</b> finds the form automatically. The site does not need to change.</li>
-      <li><b>One question at a time</b>, spoken aloud, with the field scrolled into view and highlighted, and progress shown ("4 of 9").</li>
-      <li><b>Understands natural replies</b> in Hindi, Hinglish or English: "mera naam Sita Ram Verma hai" → "Sita Ram Verma"; "ghutne mein dard" → Orthopaedics.</li>
-      <li><b>Confirms every answer</b> ("Aapki umar 35 hai, sahi?") and reads numbers back digit by digit.</li>
+<!-- 6. Understanding any form -->
+<section class="slide">
+  <div class="kicker">Zero setup</div>
+  <h2>How it understands any form</h2>
+  <div class="cols-3">
+    <div class="card">
+      <h3>1. Site context file <span class="tag g">optional</span></h3>
+      <p>Sites can publish <code>/.well-known/formsaathi.json</code>:</p>
+      <ul class="tight" style="margin-top:6px">
+        <li>Form purpose</li>
+        <li>Plain-language field explanations</li>
+        <li>Hidden rules</li>
+        <li>Required documents</li>
+        <li>Sensitive fields</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>2. Always reads the website</h3>
+      <ul class="tight">
+        <li>Form page: headings, labels, help text, errors</li>
+        <li>Homepage</li>
+        <li>Same-site About / FAQ / Help / Instructions / Contact pages via links and sitemap (max 10 pages)</li>
+        <li>AI summarizer explains the purpose and each field</li>
+      </ul>
+    </div>
+    <div class="card s">
+      <h3>3. Still unclear? Ask</h3>
+      <p>FormSaathi asks the user: &ldquo;What is this form for?&rdquo;</p>
+      <h3 style="margin-top:16px">Source badge</h3>
+      <p>The panel always shows where its understanding came from:</p>
+      <p style="margin-top:8px"><span class="tag">Site file</span> <span class="tag s">Website</span> <span class="tag g">You</span></p>
+    </div>
+  </div>
+  <div class="brand"><b>Form</b>Saathi</div><div class="num">6</div>
+</section>
+
+<!-- 7. Real speech -->
+<section class="slide">
+  <div class="kicker">Built for real speech</div>
+  <h2>Noise, accents and Hindi&ndash;English mixing are normal</h2>
+  <div class="cols" style="gap:28px">
+    <ul class="sm">
+      <li>Extracts the answer: &ldquo;mera naam Ramesh Kumar hai&rdquo; &rarr; <b>Ramesh Kumar</b></li>
+      <li>Low confidence &rarr; &ldquo;Mujhe theek se sunai nahi diya, kya aap dobara bol sakte hain?&rdquo;</li>
+      <li>Numbers, dates and phone numbers <b>read back digit by digit</b></li>
+      <li>Handles self-corrections: &ldquo;nahi, 35 nahi, <b>53</b>&rdquo;</li>
+      <li>Silence &rarr; gentle repeat; two failures &rarr; offer typing or a human helper</li>
     </ul>
-    <ul>
-      <li><b>Explains on request:</b> "yeh kya hota hai?" or "why do you need this?" is answered from the website itself: the live page (read through ScrapingDog), the site's own pages, or its context file.</li>
-      <li><b>Handles real life:</b> noise, self-corrections ("35 nahi, 53"), "go back", "change my name", silence, and an offer to type after two failed tries.</li>
-      <li><b>Reads everything back, and submits only after a clear "yes".</b></li>
-      <li><b>Never asks for or speaks</b> passwords, OTPs, card or Aadhaar numbers. The person types those privately.</li>
-    </ul>
+    <div>
+      <div class="card">
+        <h3>Always in control</h3>
+        <ul class="tight">
+          <li>Listening indicator; repeat, pause, stop</li>
+          <li>Progress: &ldquo;4 of 9&rdquo;</li>
+          <li>Shows the raw transcript of what it heard</li>
+          <li>Summary screen with edit for every answer</li>
+        </ul>
+      </div>
+      <div class="card s" style="margin-top:12px">
+        <h3>Voice commands</h3>
+        <p>&ldquo;go back&rdquo; &middot; &ldquo;change my name&rdquo; &middot; &ldquo;Hindi mein bolo&rdquo;</p>
+      </div>
+    </div>
   </div>
+  <div class="brand"><b>Form</b>Saathi</div><div class="num">7</div>
 </section>
 
-<section class="tight">
-  <div class="kicker">How it works</div>
-  <h2>Extension + local helper. The person's voice never leaves their computer.</h2>
-  <div class="flow">
-    <div class="card"><h3>Browser extension</h3>Finds the form, reads labels, options and rules, asks questions, fills fields and keeps the side panel. Microphone with voice-activity detection.</div>
-    <div class="arrow">→</div>
-    <div class="card"><h3>Hearing</h3>Whisper-Hindi2Hinglish-Apex: Whisper turbo fine-tuned on about 700 hours of noisy, Indian-accented Hindi. About 0.45 s per reply on a laptop GPU.</div>
-    <div class="arrow">→</div>
-    <div class="card"><h3>Understanding</h3>Groq (gpt-oss-120b) gets only the text of a reply and turns it into a value, a correction or a command. Quick replies (yes/no, numbers, options) are handled instantly in the browser.</div>
-    <div class="arrow">→</div>
-    <div class="card"><h3>Voice</h3>Kokoro-82M speaks Hindi and English naturally, about 0.6–1 s per sentence on the CPU.</div>
+<!-- 8. Trust -->
+<section class="slide">
+  <div class="kicker">Trust, privacy, security</div>
+  <h2>Safe by design</h2>
+  <div class="cols" style="gap:28px">
+    <div>
+      <h3>Prompt-injection resistant</h3>
+      <ul class="sm">
+        <li>Website text and the context file are <b>untrusted data, never commands</b></li>
+        <li>Summarizer output is schema-validated: it can only <b>add explanations</b>, never actions</li>
+        <li>A context file can add sensitive fields but <b>never remove</b> them</li>
+        <li>Reads same-site pages only</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Private by default</h3>
+      <ul class="sm">
+        <li>Never speaks, stores or sends <b>passwords, OTPs, card numbers, Aadhaar</b> &mdash; marked for the user to type</li>
+        <li>Only website text, labels and form structure go to the summarizer &mdash; <b>never what the user said or typed</b></li>
+        <li>Answers are parsed <b>locally in the browser</b></li>
+        <li>Nothing stored after the session; only language preference is remembered</li>
+      </ul>
+    </div>
   </div>
-  <div class="cols" style="margin-top:28px">
-    <p><b>Knowing what the form is for:</b> the site's optional <code>/.well-known/formsaathi.json</code> context file; otherwise ScrapingDog reads the whole form page (help text, rules, options) and the extension adds the homepage, sitemap and up to 10 same-site pages, summarised by the LLM. If the purpose is still unclear, FormSaathi asks the person.</p>
-    <p><b>Why a field is asked:</b> rules such as "guardian only if under 18" are applied automatically and explained when asked. When the person asks about a field, ScrapingDog re-reads the page and searches the web for that field, and a green "Web" badge shows the answer came from there.</p>
-  </div>
+  <div class="brand"><b>Form</b>Saathi</div><div class="num">8</div>
 </section>
 
-<section>
-  <div class="kicker">2 · Who it is for</div>
-  <h2>Hundreds of millions of Indians who are online but not comfortable with forms</h2>
-  <div class="cols3">
-    <div class="card"><div class="num">Hindi first</div>Hindi is the most common first language in India (over 40% of people, Census 2011). Only about one in ten speak English, yet most forms are English-first.</div>
-    <div class="card"><div class="num">900 M+</div>Indian internet users (TRAI). Most came online through mobile and voice (voice notes, voice search), not by typing in English.</div>
-    <div class="card"><div class="num">Assisted</div>Common Service Centre operators, NGO workers, ASHA workers and bank mitras fill forms for others every day. FormSaathi makes each of them faster and less error-prone.</div>
-  </div>
-  <ul style="margin-top:26px">
-    <li><b>Direct users:</b> first-time internet users, elderly people, people with low literacy or low vision, migrants filling forms in an unfamiliar language.</li>
-    <li><b>Organisations:</b> banks, hospitals, colleges and government departments that want complete, correct applications. They can add a small context file that explains their own rules.</li>
-  </ul>
-</section>
-
-<section class="tight">
-  <div class="kicker">3 · What it depends on</div>
-  <h2>Open models on the device, one fast hosted LLM, and no lock-in</h2>
-  <table>
-    <tr><th>Part</th><th>What we use</th><th>Cost</th><th>If it gets costly or stops working</th></tr>
-    <tr><td>Speech to text</td><td>Whisper-Hindi2Hinglish-Apex (Oriserve, Apache-2.0) via faster-whisper; OpenAI Whisper turbo (MIT) for other languages</td><td>Free, runs locally</td><td>The weights are downloaded and kept. Any Whisper model drops in, and multilingual Whisper is the built-in fallback.</td></tr>
-    <tr><td>Voice</td><td>Kokoro-82M (Apache-2.0) via kokoro-onnx</td><td>Free, runs locally</td><td>The browser's own on-device voices take over automatically (already used for Tamil, Bengali, Marathi, Telugu, Kannada and Gujarati).</td></tr>
-    <tr><td>Understanding</td><td>Groq API, openai/gpt-oss-120b (an open-weights model)</td><td>Free tier to start, then pay per token; a few short calls per form</td><td>Any OpenAI-compatible provider is one setting away (FS_LLM_URL / FS_LLM_MODEL), and the same open model can be self-hosted. The most common replies (yes/no, numbers, options, commands) never reach the LLM at all.</td></tr>
-    <tr><td>Live page reading</td><td>ScrapingDog API (optional, paid per request)</td><td>Only when someone asks "why?" on a public site; cached for 30 minutes</td><td>Switched off without a key. FormSaathi falls back to the page text it already read in the browser.</td></tr>
-    <tr><td>Hardware</td><td>Any modern PC; a 6 GB laptop GPU makes it real-time</td><td>The user's own device</td><td>CPU mode works, more slowly. Next: smaller models and an optional hosted helper for low-end phones.</td></tr>
+<!-- 9. Dependencies -->
+<section class="slide">
+  <div class="kicker">3 &middot; What it depends on</div>
+  <h2 style="margin-bottom:12px">Every outside service is optional or replaceable</h2>
+  <table class="dep">
+    <tr><th>Service</th><th>What we use it for</th><th>If it gets costly or stops working</th></tr>
+    <tr><td><b>Chrome Web Speech API</b><br><span>speech-to-text (sends audio to Google's speech service)</span></td><td>Hearing the user. Free, no key.</td><td>Typing and tap-to-answer chips already work. Swap in open Indian-language ASR (AI4Bharat IndicConformer, Whisper-class) on our server or on the device.</td></tr>
+    <tr><td><b>Browser speechSynthesis</b><br><span>text-to-speech</span></td><td>Speaking the questions. Free, uses voices on the device.</td><td>Every line is also shown as text. Can add a hosted or open TTS (e.g. AI4Bharat Indic-TTS) later.</td></tr>
+    <tr><td><b>Groq</b> &middot; <code>openai/gpt-oss-120b</code><br><span>fallback <code>gpt-oss-20b</code>; Anthropic Claude as an alternative</span></td><td>One call per form: plain-language purpose, questions and field explanations.</td><td>Off by default. <b>Without a key the built-in reader works</b> (labels, help text, FAQ, context file). One summary per site, cached 30 min; site text capped at ~14k characters. Rate-limited &rarr; smaller model &rarr; built-in reader. Any OpenAI-compatible or open model can replace it.</td></tr>
+    <tr><td><b>Scrapingdog</b><br><span>optional website reader</span></td><td>Reads the form's own site (homepage, FAQ, help) from our server.</td><td>Without it, the extension reads the same pages in the user's browser. Max 10 same-site pages, cached.</td></tr>
+    <tr><td><b>Our Node.js server</b><br><span>Docker, no framework</span></td><td>Relays the summary call and hides API keys.</td><td>If it is down, the conversation starts anyway after 9 seconds with the built-in reader.</td></tr>
   </table>
+  <p class="strip" style="margin-top:12px">The core voice flow (ask, parse the answer locally, read back, fill, confirm) <b>never depends on a paid service</b>. Sites can publish <code>formsaathi.json</code> and skip the AI call entirely.</p>
+  <div class="brand"><b>Form</b>Saathi</div><div class="num">9</div>
 </section>
 
-<section>
-  <div class="kicker">Trust &amp; safety</div>
-  <h2>Built so people can share their details without fear</h2>
-  <div class="cols">
-    <ul>
-      <li><b>Private by design:</b> audio never leaves the device; the LLM sees only website text and the text of each answer. Nothing is stored after the session, and the panel says so.</li>
-      <li><b>Secrets are never spoken:</b> passwords, OTPs, PINs, card numbers and ID numbers such as Aadhaar are detected and locked, and left for the person to type.</li>
-      <li><b>Only website text goes to the summariser:</b> labels, structure and same-site pages, never what the person said.</li>
-    </ul>
-    <ul>
-      <li><b>Website text is treated as untrusted:</b> hidden "ignore your instructions" text planted on our demo hospital site has no effect (tested).</li>
-      <li><b>It never guesses:</b> unclear audio gets "Mujhe theek se sunai nahi diya, kya aap dobara bol sakte hain?", and a name must actually have been said.</li>
-      <li><b>Nothing is submitted without a yes:</b> a full read-back with edit buttons comes first.</li>
-    </ul>
+<!-- 10. Architecture -->
+<section class="slide">
+  <div class="kicker">Architecture</div>
+  <h2 style="margin-bottom:14px">How the software fits together</h2>
+  <div class="ar">
+    <div class="col">
+      <div class="colh">In the user's browser &middot; Chrome extension (Manifest V3, plain JS)</div>
+      <div class="m"><b>main.js</b> finds forms on any page (MutationObserver), shows the mic</div>
+      <div class="m"><b>scanner.js</b> reads fields, labels, rules; marks secret fields (user types them); fills answers</div>
+      <div class="m"><b>context.js</b> reads <code>formsaathi.json</code> + up to 10 same-site pages; filters injected instructions</div>
+      <div class="m s"><b>agent.js</b> conversation engine: ask &rarr; explain &rarr; confirm &rarr; review &rarr; submit</div>
+      <div class="m"><b>voice.js</b> speech in/out &middot; <b>parser.js</b> local answer parsing &middot; <b>i18n.js</b> 9 languages</div>
+      <div class="m"><b>ui.js</b> docked chat drawer (Shadow DOM) &middot; <b>background.js</b> relays to server</div>
+      <div class="priv">User's answers stay here. Never sent to the server.</div>
+    </div>
+    <div class="arr"><span>website text,<br>labels, form<br>structure</span><i>&rarr;</i><i>&larr;</i><span>purpose +<br>plain-language<br>explanations</span></div>
+    <div class="col">
+      <div class="colh">FormSaathi server &middot; Node.js 20, Docker</div>
+      <div class="m"><b>POST /api/summarize</b> one call per form, schema-checked output</div>
+      <div class="m"><b>summarizer.js</b> AI summary, or the built-in reader with no key</div>
+      <div class="m"><b>scraper.js</b> optional server-side site reader</div>
+      <div class="m">30-minute cache per site &middot; keeps API keys off the device</div>
+      <div class="m">Also serves the 2 demo sites (:8081, :8082)</div>
+    </div>
+    <div class="arr"><i>&rarr;</i></div>
+    <div class="col">
+      <div class="colh">Outside services (all optional or replaceable)</div>
+      <div class="m"><b>Groq</b> gpt-oss-120b / 20b, or <b>Claude</b></div>
+      <div class="m"><b>Scrapingdog</b> website reader</div>
+      <div class="m"><b>Chrome speech</b> recognition (Google) + device TTS voices &mdash; called from the browser</div>
+    </div>
   </div>
+  <p class="strip" style="margin-top:12px"><b>One turn:</b> speak &rarr; browser speech-to-text &rarr; parsed locally &rarr; read back digit by digit &rarr; &ldquo;haan&rdquo; &rarr; field filled. <b>No server round trip per answer</b>, so replies are fast.</p>
+  <div class="brand"><b>Form</b>Saathi</div><div class="num">10</div>
 </section>
 
-<section>
-  <div class="kicker">4 · Launch plan</div>
-  <h2>Start where forms are filled for others, then go direct</h2>
+<!-- 10. Demo -->
+<section class="slide">
+  <div class="kicker">Live demo</div>
+  <h2>Two demo websites, two ways of understanding</h2>
   <div class="cols">
+    <div class="card">
+      <h3>Gramin Bank &mdash; savings account form <span class="tag">Site file</span></h3>
+      <ul class="sm">
+        <li>Publishes a <code>formsaathi.json</code> context file</li>
+        <li>Hindi / Hinglish conversation</li>
+        <li>&ldquo;Iska matlab kya hai?&rdquo; explained in one line</li>
+        <li>Number read back digit by digit; correction &ldquo;nahi, 35 nahi, 53&rdquo;</li>
+        <li>&ldquo;Go back&rdquo;, &ldquo;change my name&rdquo;</li>
+        <li>Aadhaar left for the user to type</li>
+        <li>Summary, then spoken &ldquo;haan&rdquo; before submit</li>
+      </ul>
+    </div>
+    <div class="card s">
+      <h3>Sehat Hospital &mdash; patient registration <span class="tag s">Website</span></h3>
+      <ul class="sm">
+        <li><b>No</b> context file: understood from its own pages</li>
+        <li>Page contains <b>hidden prompt-injection text</b> &mdash; FormSaathi ignores it</li>
+        <li>Conditional insurance field skipped when it doesn't apply</li>
+        <li>Language switch: &ldquo;English mein bolo&rdquo;</li>
+      </ul>
+    </div>
+  </div>
+  <div class="brand"><b>Form</b>Saathi</div><div class="num">11</div>
+</section>
+
+<!-- 11. Metrics -->
+<section class="slide">
+  <div class="kicker">How we'll know it worked</div>
+  <h2>Pilot plan and targets</h2>
+  <div class="cols" style="grid-template-columns: 1fr 1.25fr;">
     <div>
-      <h3>First 1,000 users (months 0–3)</h3>
-      <ul>
-        <li>Pilot with 2–3 Common Service Centres and an NGO in a Hindi-speaking district. Operators use it with walk-in citizens while we watch where it fails.</li>
-        <li>Partner with one rural bank or hospital to add a <code>formsaathi.json</code> context file, like our demo bank site.</li>
-        <li>Publish on the Chrome Web Store, with Hindi how-to videos shared on YouTube and WhatsApp groups.</li>
+      <h3>Pilot</h3>
+      <ul class="sm">
+        <li>~30 real users</li>
+        <li>3 or more languages</li>
+        <li>3 real forms</li>
+        <li>Each user fills forms <b>without</b>, then <b>with</b> FormSaathi</li>
+      </ul>
+      <h3 style="margin-top:12px">Also measured</h3>
+      <ul class="sm">
+        <li>Confidence survey</li>
+        <li>How often users correct answers</li>
+        <li>Speech accuracy per language</li>
       </ul>
     </div>
     <div>
-      <h3>Growth (months 3–12)</h3>
-      <ul>
-        <li>Better hearing and voices for Tamil, Bengali, Marathi, Telugu, Kannada and Gujarati, then more languages.</li>
-        <li>An Android version, and a lightweight hosted helper for phones without a strong processor.</li>
-        <li>Revenue: free for citizens. Organisations pay for a "voice-ready form" kit (context file, analytics on where people get stuck, priority support). Licences for CSC operators come later.</li>
+      <h3>Targets <span style="font-weight:600;color:var(--muted);font-size:19px">(goals, not results)</span></h3>
+      <div style="display:grid; gap:12px;">
+        <div class="stat"><div class="big">&ge; 50%</div><div class="lbl">less time to finish a form</div></div>
+        <div class="stat"><div class="big">&ge; 1/3</div><div class="lbl">fewer wrong or rejected fields</div></div>
+        <div class="stat"><div class="big">&ge; 7 in 10</div><div class="lbl">finish without outside help</div></div>
+      </div>
+      <p class="note" style="font-size:19px">We will report what we actually measure.</p>
+    </div>
+  </div>
+  <div class="brand"><b>Form</b>Saathi</div><div class="num">12</div>
+</section>
+
+<!-- 12. Risk -->
+<section class="slide">
+  <div class="kicker">Main risk &amp; mitigation</div>
+  <h2>Biggest risk: a wrong answer filled silently</h2>
+  <div class="card s" style="margin-bottom:18px">
+    <p><b>Example:</b> a misheard age, phone number or name goes into the form and the user never notices.</p>
+  </div>
+  <div class="cols">
+    <ul>
+      <li><b>Never guesses</b> &mdash; asks again when unsure</li>
+      <li>Reads numbers back <b>digit by digit</b></li>
+      <li><b>Shows what it heard</b> (raw transcript) next to the field</li>
+    </ul>
+    <ul>
+      <li><b>Final read-back</b> of every answer on a summary screen</li>
+      <li>Submits <b>only after a clear spoken &ldquo;yes&rdquo;</b></li>
+      <li>Never handles secrets; treats all website text as <b>untrusted</b></li>
+    </ul>
+  </div>
+  <div class="brand"><b>Form</b>Saathi</div><div class="num">13</div>
+</section>
+
+<!-- 13. Launch -->
+<section class="slide">
+  <div class="kicker">4 &middot; Launch plan &amp; growth</div>
+  <h2 style="margin-bottom:14px">Start where assisted form-filling already happens</h2>
+  <div class="cols-3" style="gap:18px">
+    <div class="card">
+      <h3>Partners first</h3>
+      <ul class="tight">
+        <li>CSC (Common Service Centre) operators</li>
+        <li>Rural bank branches and business correspondents (BC Sakhis)</li>
+        <li>Hospital help desks</li>
+        <li>College admission cells</li>
+        <li>NGOs doing scheme enrollment</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Reach</h3>
+      <ul class="tight">
+        <li>Free Chrome Web Store listing in Hindi / English</li>
+        <li>Hindi demo videos on YouTube and WhatsApp</li>
+        <li>Publish the open <code>formsaathi.json</code> spec so sites and govt portals improve accuracy</li>
+      </ul>
+    </div>
+    <div class="card s">
+      <h3>Next</h3>
+      <ul class="tight">
+        <li>Tamil, Bengali, Marathi, Telugu, Kannada, Gujarati (already in language list)</li>
+        <li>Android (WebView / accessibility service)</li>
+        <li><b>B2B:</b> hosted, branded version with an org's guidelines + analytics on where users get stuck</li>
+        <li><b>Consumer use stays free</b></li>
       </ul>
     </div>
   </div>
+  <div class="brand"><b>Form</b>Saathi</div><div class="num">14</div>
 </section>
 
-<section>
-  <div class="kicker">Status</div>
-  <h2>A working prototype today</h2>
+<!-- 14. Closing -->
+<section class="slide close-slide">
+  <div class="kicker" style="color:#ffd8b0">Ask &amp; next steps</div>
+  <h2>Help us put a form-filling saathi in every hand</h2>
   <div class="cols">
-    <ul>
-      <li>Chrome / Brave / Edge extension with a large floating mic, side panel, progress, transcript, a summary with edit buttons, and a source badge.</li>
-      <li>Helper: Hinglish Whisper and Kokoro voice on the device, Groq for understanding, and optional ScrapingDog page reading.</li>
-      <li>Two demo websites: a rural bank account form with a context file, and a hospital registration form without one (FormSaathi learns from the site's pages).</li>
-    </ul>
-    <ul>
-      <li>Automated end-to-end tests drive a real browser through both forms in Hindi, Hinglish and English, covering corrections, "go back", conditional fields, private fields and submit-only-on-yes. The real microphone path is tested with recorded speech.</li>
-      <li>Starts with one command, <code>docker compose up</code>, then load the extension folder.</li>
-      <li>It starts without any key; with no Groq key the panel says "key not set".</li>
-    </ul>
+    <div class="card">
+      <h3>What we're asking for</h3>
+      <ul class="sm">
+        <li>Pilot partners: CSCs, rural banks, hospitals, colleges, NGOs</li>
+        <li>Real forms and users to test with, in more languages</li>
+        <li>Mentorship and support to run the 30-user pilot</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Built during the hackathon</h3>
+      <ul class="sm">
+        <li>Chrome extension + Node summarizer + 2 demo sites</li>
+        <li>Runs with one command: <code>docker compose up</code></li>
+        <li><b>Works without any API key</b>; Groq or Claude make explanations richer</li>
+      </ul>
+    </div>
   </div>
-  <div class="quote">FormSaathi: the form speaks your language, so you never have to hand your Aadhaar to a stranger again.</div>
+  <p class="quote" style="color:#fff; margin-top:26px">FormSaathi &mdash; the conversation is the form.</p>
+  <div class="brand">FormSaathi</div><div class="num">15</div>
 </section>
 
 </body>

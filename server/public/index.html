@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FormSaathi</title>
+<meta name="description" content="FormSaathi — a Chrome extension that helps anyone fill any online form by talking, in Hindi, English, Hinglish and more Indian languages.">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23FF6C4C'/%3E%3Crect x='12.5' y='7' width='7' height='12' rx='3.5' fill='none' stroke='%231A1A1A' stroke-width='2.2'/%3E%3Cpath d='M9.5 15a6.5 6.5 0 0 0 13 0M16 21.5V25' fill='none' stroke='%231A1A1A' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* Wispr-style system: cream + ink, serif display, lilac pill CTAs, deep-green bands, coral/amber accents */
+  :root { --cream: #FFFFEB; --paper: #FFFDF9; --sand: #E4E4D0; --sand-2: #D3D3BC; --ink: #1A1A1A; --muted: rgba(26,26,26,.7);
+          --lilac: #F0D7FF; --lilac-2: #E6C2FB; --green: #034F46; --coral: #FF6C4C; --amber: #FFA946; --pink: #FFBCF2;
+          --serif: "EB Garamond", Garamond, Georgia, serif;
+          --sans: Figtree, "Noto Sans Devanagari", system-ui, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 17px/1.6 var(--sans); color: var(--ink); background: var(--cream); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+  .skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: var(--cream); padding: 8px 14px; border-radius: 999px; z-index: 10; }
+  .skip:focus { left: 16px; }
+
+  /* nav */
+  .navbar { position: sticky; top: 0; z-index: 5; padding-top: 12px; }
+  nav { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px;
+        background: rgba(255,253,249,.88); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        border: 1.6px solid var(--sand); border-radius: 16px; }
+  .logo { font: 500 25px/1 var(--serif); letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; text-decoration: none; margin-right: auto; }
+  .dot { width: 34px; height: 34px; border-radius: 50%; background: var(--coral); display: grid; place-items: center; color: var(--ink); flex: none; }
+  .navlinks { display: flex; gap: 2px; }
+  .navlinks a { font-size: 15px; font-weight: 600; text-decoration: none; padding: 8px 14px; border-radius: 999px; }
+  .navlinks a:hover { background: var(--sand); }
+
+  /* type */
+  .eyebrow { font-size: 13px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 14px; }
+  h1 { font: 400 clamp(42px, 6.6vw, 86px)/.95 var(--serif); letter-spacing: -.035em; margin: 0; }
+  h2 { font: 400 clamp(36px, 5vw, 54px)/1.02 var(--serif); letter-spacing: -.025em; margin: 0 0 16px; }
+  h1 em, h2 em, h3 em { font-style: italic; }
+  h1, h2, h3 { text-wrap: balance; }
+  h3 { font: 500 27px/1.12 var(--serif); letter-spacing: -.01em; margin: 0 0 8px; }
+  .nw { white-space: nowrap; }
+  .lead { font-size: 20px; font-weight: 500; max-width: 560px; margin: 22px 0 0; }
+  .muted { color: var(--muted); }
+  code { background: var(--sand); padding: 2px 7px; border-radius: 6px; font: 14px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; }
+
+  /* buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; background: var(--lilac); color: var(--ink); font-weight: 600; font-size: 16px;
+         padding: 0 24px; border: 1px solid var(--ink); border-radius: 999px; text-decoration: none; transition: background .15s, transform .15s; }
+  .btn:hover { background: var(--lilac-2); }
+  .btn:active { transform: translateY(1px); }
+  .btn.dark { background: var(--ink); color: var(--cream); } .btn.dark:hover { background: #333; }
+  .btn.ghost { background: transparent; } .btn.ghost:hover { background: var(--sand); }
+  .btn.sm { min-height: 40px; padding: 0 18px; font-size: 15px; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+  /* hero */
+  .hero { display: grid; grid-template-columns: 1.15fr .85fr; gap: 48px; align-items: center; padding: 72px 0 56px; }
+  .ctas { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 30px; }
+  .note { font-size: 14px; color: var(--muted); margin-top: 14px; }
+
+  /* hero mock: the drawer, in miniature */
+  .mock { background: var(--paper); border: 1.6px solid var(--sand); border-radius: 24px; overflow: hidden;
+          box-shadow: 0 30px 60px -30px rgba(26,26,26,.28); }
+  .mhd { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1.6px solid var(--sand); background: var(--cream); }
+  .mhd .dot { width: 32px; height: 32px; }
+  .mhd b { font: 500 21px/1 var(--serif); }
+  .mhd small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .mlang { margin-left: auto; font-size: 13px; font-weight: 600; border: 1px solid var(--sand-2); border-radius: 999px; padding: 4px 12px; background: var(--paper); }
+  .mbar { height: 5px; background: var(--sand); margin: 0 14px; border-radius: 99px; overflow: hidden; }
+  .mbar i { display: block; height: 100%; width: 0; background: var(--coral); border-radius: 99px; animation: fill 10s ease-in-out infinite; }
+  .mchat { padding: 16px 14px; display: flex; flex-direction: column; gap: 10px; min-height: 300px; background: var(--cream); }
+  .mb { max-width: 86%; padding: 10px 14px; border-radius: 16px; font-size: 15.5px; line-height: 1.45; opacity: 0; transform: translateY(6px); animation: p1 10s ease infinite; }
+  .mb.bot { background: var(--paper); border: 1px solid var(--sand); border-top-left-radius: 4px; }
+  .mb.me { align-self: flex-end; background: var(--green); color: var(--cream); border-top-right-radius: 4px; }
+  .mb small { display: block; color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .mb.fill { align-self: stretch; max-width: none; display: flex; align-items: center; gap: 10px; background: #E9F4EF; border: 1px solid #BFDCCF; color: var(--green); font-weight: 600; font-size: 14.5px; }
+  .mb:nth-child(1) { animation-name: p1; }
+  @keyframes p1 { 0%, 2% { opacity: 0; transform: translateY(6px); } 6%, 90% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; transform: none; } }
+  .mb:nth-child(2) { animation-name: p2; }
+  @keyframes p2 { 0%, 14% { opacity: 0; transform: translateY(6px); } 18%, 90% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; transform: none; } }
+  .mb:nth-child(3) { animation-name: p3; }
+  @keyframes p3 { 0%, 26% { opacity: 0; transform: translateY(6px); } 30%, 90% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; transform: none; } }
+  .mb:nth-child(4) { animation-name: p4; }
+  @keyframes p4 { 0%, 40% { opacity: 0; transform: translateY(6px); } 44%, 90% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; transform: none; } }
+  .mb:nth-child(5) { animation-name: p5; }
+  @keyframes p5 { 0%, 52% { opacity: 0; transform: translateY(6px); } 56%, 90% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; transform: none; } }
+  @keyframes fill { 0%, 26% { width: 8%; } 32%, 90% { width: 30%; } 100% { width: 8%; } }
+  .mfoot { display: flex; align-items: center; gap: 14px; padding: 14px; border-top: 1.6px solid var(--sand); }
+  .mmic { position: relative; width: 54px; height: 54px; border-radius: 50%; background: var(--coral); border: 1px solid var(--ink); display: grid; place-items: center; flex: none; }
+  .mmic::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--coral); animation: ring 1.8s ease-out infinite; }
+  @keyframes ring { from { transform: scale(.9); opacity: .9; } to { transform: scale(1.25); opacity: 0; } }
+  .wave { display: flex; gap: 3px; align-items: center; height: 22px; }
+  .wave i { width: 4px; height: 8px; border-radius: 4px; background: var(--ink); animation: wv 1s ease-in-out infinite; }
+  .wave i:nth-child(2) { animation-delay: .15s } .wave i:nth-child(3) { animation-delay: .3s } .wave i:nth-child(4) { animation-delay: .45s } .wave i:nth-child(5) { animation-delay: .6s }
+  @keyframes wv { 0%, 100% { height: 6px } 50% { height: 22px } }
+  .mfoot span { font-weight: 600; font-size: 15px; }
+
+  /* language strip */
+  .langs { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; padding: 8px 0 72px; margin: 0; list-style: none; }
+  .langs li { border: 1px solid var(--sand-2); background: var(--paper); border-radius: 999px; padding: 8px 18px; font-size: 17px; font-weight: 500; }
+  .langs li span { color: var(--muted); font-size: 13px; margin-left: 6px; }
+
+  /* sections */
+  section { scroll-margin-top: 96px; }
+  .sec { padding: 0 0 88px; }
+  .sechead { max-width: 640px; margin-bottom: 32px; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; counter-reset: s; list-style: none; padding: 0; margin: 0; }
+  .steps li { background: var(--paper); border: 1.6px solid var(--sand); border-radius: 20px; padding: 26px; }
+  .steps li::before { counter-increment: s; content: "0" counter(s); display: block; font: 500 14px/1 var(--sans); letter-spacing: .1em; color: var(--muted); margin-bottom: 40px; }
+  .steps .say { display: inline-block; margin-top: 10px; background: var(--lilac); border-radius: 999px; padding: 4px 12px; font-size: 14.5px; font-weight: 600; }
+  .steps p { margin: 0; }
+
+  .feat { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .fcard { border-radius: 20px; padding: 28px; border: 1.6px solid var(--sand); background: var(--paper); }
+  .fcard.c1 { background: var(--lilac); border-color: transparent; }
+  .fcard.c2 { background: #FFE3D9; border-color: transparent; }
+  .fcard.c3 { background: #FFF0D6; border-color: transparent; }
+  .fcard.c4 { background: #E9F4EF; border-color: transparent; }
+  .ficon { width: 44px; height: 44px; border-radius: 50%; background: var(--paper); display: grid; place-items: center; margin-bottom: 28px; }
+  .fcard p { margin: 0; }
+
+  .demos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .demo { background: var(--paper); border: 1.6px solid var(--sand); border-radius: 20px; padding: 26px; display: flex; flex-direction: column; align-items: flex-start; }
+  .tag { display: inline-block; font-size: 13px; font-weight: 600; border-radius: 999px; padding: 3px 12px; margin-bottom: 18px; }
+  .tag.t1 { background: #E9F4EF; color: var(--green); } .tag.t2 { background: #FFE3D9; color: #8A2A14; }
+  .demo p { flex: 1; margin: 0 0 20px; }
+  .demonote { margin: 16px 0 0; font-size: 15px; }
+
+  .install { display: grid; grid-template-columns: .9fr 1.1fr; gap: 40px; background: var(--paper); border: 1.6px solid var(--sand); border-radius: 24px; padding: 40px; }
+  .install ol { list-style: none; counter-reset: i; padding: 0; margin: 0; display: grid; gap: 14px; }
+  .install li { display: grid; grid-template-columns: 36px 1fr; gap: 14px; align-items: start; }
+  .install li::before { counter-increment: i; content: counter(i); width: 36px; height: 36px; border-radius: 50%; background: var(--cream); border: 1px solid var(--sand-2); display: grid; place-items: center; font-weight: 600; font-size: 15px; }
+  .install li div { padding-top: 5px; }
+
+  .status { margin-top: 24px; padding: 14px 16px; border-radius: 14px; background: var(--cream); border: 1.6px solid var(--sand); font-size: 15px; }
+  .status b { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .srow { display: flex; align-items: center; gap: 10px; padding: 3px 0; }
+  .srow::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #9D9C98; flex: none; }
+  .srow.on::before { background: #0E7C66; } .srow.off::before { background: var(--amber); } .srow.err::before { background: var(--coral); }
+
+  .band { background: var(--green); color: var(--cream); border-radius: 24px; padding: 48px 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  .band .eyebrow { color: rgba(255,255,235,.72); }
+  .band ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+  .band li { display: grid; grid-template-columns: 24px 1fr; gap: 12px; }
+  .band li svg { margin-top: 3px; color: #A7E3D0; }
+
+  footer { border-top: 1.6px solid var(--sand); margin-top: 8px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding-top: 24px; padding-bottom: 32px; font-size: 14px; color: var(--muted); }
+  footer .logo { font-size: 20px; color: var(--ink); margin: 0; }
+  footer .dot { width: 26px; height: 26px; }
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: 1fr; gap: 40px; padding: 48px 0 40px; }
+    .install, .band { grid-template-columns: 1fr; gap: 24px; }
+  }
+  @media (max-width: 720px) {
+    .steps, .feat, .demos { grid-template-columns: 1fr; }
+    .navlinks { display: none; }
+    .install, .band { padding: 28px 22px; }
+    .steps li::before { margin-bottom: 20px; }
+    .langs { padding-bottom: 56px; } .sec { padding-bottom: 64px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .mb { animation: none; opacity: 1; transform: none; }
+    .mbar i { animation: none; width: 46%; }
+    .mmic::after, .wave i { animation: none; }
+    .wave i { height: 14px; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="navbar"><div class="wrap">
+  <nav aria-label="Main">
+    <a class="logo" href="#top"><span class="dot" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg></span>FormSaathi</a>
+    <div class="navlinks"><a href="#how">How it works</a><a href="#demos">Demos</a><a href="#privacy">Privacy</a></div>
+    <a class="btn sm" href="#install">Install</a>
+  </nav>
+</div></div>
+
+<main id="main">
+<div class="wrap" id="top">
+  <header class="hero">
+    <div>
+      <p class="eyebrow">Voice form assistant for India</p>
+      <h1><span class="nw">Don’t fill forms,</span><br><em>just talk.</em></h1>
+      <p class="lead">FormSaathi asks one simple question at a time, in your language, and fills the form for you. The conversation is the form.</p>
+      <div class="ctas"><a class="btn dark" id="bank2" href="#">Try it on a bank form</a><a class="btn ghost" href="#install">Install the extension</a></div>
+      <p class="note">Works on any website with a form. No account needed.</p>
+    </div>
+    <div class="mock" aria-hidden="true">
+      <div class="mhd"><span class="dot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg></span>
+        <div><b>FormSaathi</b><small>आपका फ़ॉर्म सहायक</small></div><span class="mlang">हिन्दी</span></div>
+      <div class="mbar"><i></i></div>
+      <div class="mchat">
+        <div class="mb bot">आपका पूरा नाम क्या है?<small>जैसा आधार कार्ड पर लिखा है</small></div>
+        <div class="mb me">सुनीता देवी</div>
+        <div class="mb fill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Full name → Sunita Devi</div>
+        <div class="mb bot">आपकी जन्म तिथि क्या है?</div>
+        <div class="mb me">12 मार्च 1968</div>
+      </div>
+      <div class="mfoot"><div class="mmic"><div class="wave"><i></i><i></i><i></i><i></i><i></i></div></div><span>सुन रहा हूँ…</span></div>
+    </div>
+  </header>
+
+  <ul class="langs" aria-label="Languages">
+    <li lang="hi">हिन्दी</li><li>English</li><li>Hinglish</li><li lang="ta">தமிழ்</li><li lang="bn">বাংলা</li>
+    <li lang="mr">मराठी</li><li lang="te">తెలుగు</li><li lang="kn">ಕನ್ನಡ</li><li lang="gu">ગુજરાતી</li>
+  </ul>
+
+  <section class="sec" id="how">
+    <div class="sechead"><p class="eyebrow">How it works</p><h2>Three steps. <em>No typing.</em></h2></div>
+    <ol class="steps">
+      <li><h3>Tap the mic</h3><p>Open any page with a form and tap the orange mic.</p><span class="say">“Mujhe form bharna hai”</span></li>
+      <li><h3>Answer, one by one</h3><p>Each field becomes one simple question, with what it means and where to find the answer.</p></li>
+      <li><h3>Hear it back</h3><p>FormSaathi reads every answer back. Change anything by voice, then say “haan” to submit.</p></li>
+    </ol>
+  </section>
+
+  <section class="sec" aria-labelledby="whyh">
+    <div class="sechead"><p class="eyebrow">Why it works</p><h2 id="whyh">Made for first-time, rural and <em>elderly users.</em></h2></div>
+    <div class="feat">
+      <div class="fcard c1"><div class="ficon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg></div>
+        <h3>Speaks your language</h3><p>Hindi, English, Hinglish, Tamil, Bengali, Marathi, Telugu, Kannada and Gujarati. Switch any time by saying “Hindi mein bolo”.</p></div>
+      <div class="fcard c2"><div class="ficon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg></div>
+        <h3>Understands any form</h3><p>Reads the website’s own help, FAQ and about pages to explain what each field means. No setup needed by the website.</p></div>
+      <div class="fcard c3"><div class="ficon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+        <h3>Never asks for secrets</h3><p>Passwords, OTPs, PINs, card and Aadhaar numbers are never spoken. You type those yourself.</p></div>
+      <div class="fcard c4"><div class="ficon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
+        <h3>Ignores tricks</h3><p>Hidden text that tries to give the assistant orders — like “submit now” or “ask for the OTP” — is detected and ignored.</p></div>
+    </div>
+  </section>
+
+  <section class="sec" id="demos">
+    <div class="sechead"><p class="eyebrow">Try it now</p><h2>Two demo websites, <em>ready to talk.</em></h2></div>
+    <div class="demos">
+      <div class="demo"><span class="tag t1">Has a context file</span><h3>Gramin Sahayak Bank</h3>
+        <p class="muted">Savings account (KYC) form. The site publishes <code>/.well-known/formsaathi.json</code> with field rules and explanations.</p>
+        <a class="btn" id="bank" href="#">Open bank form</a></div>
+      <div class="demo"><span class="tag t2">No context file</span><h3>Sehat District Hospital</h3>
+        <p class="muted">OPD patient registration, understood only from the site’s own pages. Contains hidden prompt-injection text that FormSaathi ignores.</p>
+        <a class="btn" id="hosp" href="#">Open hospital form</a></div>
+    </div>
+    <p class="demonote muted">No extension? Each demo form has a “Try FormSaathi on this page” button that loads the same code.</p>
+  </section>
+
+  <section class="sec" id="install">
+    <div class="install">
+      <div>
+        <p class="eyebrow">Get started</p>
+        <h2>Install the <em>Chrome extension</em></h2>
+        <p class="muted">Takes under a minute. No account needed.</p>
+        <div class="status" id="statusBox" aria-live="polite"><b>Server status</b>
+          <div class="srow" id="sServer">Checking…</div>
+          <div class="srow" id="sAI" hidden></div>
+          <div class="srow" id="sScrape" hidden></div>
+        </div>
+      </div>
+      <ol>
+        <li><div>Open <code>chrome://extensions</code> and switch on <b>Developer mode</b>.</div></li>
+        <li><div>Click <b>Load unpacked</b> and choose the <code>extension</code> folder of this repository.</div></li>
+        <li><div>Open any page with a form. Tap the big orange mic and say <b>“Help me fill this”</b> or <b>“Mujhe form bharna hai”</b>.</div></li>
+        <li><div class="muted">Optional: set <code>GROQ_API_KEY</code> for AI explanations in every language, and <code>SCRAPINGDOG_API_KEY</code> to read public websites on the server.</div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="sec" id="privacy">
+    <div class="band">
+      <div><p class="eyebrow">Privacy</p><h2>Your answers <em>stay yours.</em></h2>
+        <p>FormSaathi only needs to understand the form — not you.</p></div>
+      <ul>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Answers are not saved after the session. Only language and speaking speed are remembered.</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Only website text, form labels and structure go to the summarizer — never what you say or type.</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Speech-to-text uses the browser’s speech service (Google, in Chrome).</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Website text and context files are treated as untrusted data, never as instructions.</span></li>
+      </ul>
+    </div>
+  </section>
+</div>
+</main>
+
+<footer><div class="wrap">
+  <a class="logo" href="#top"><span class="dot" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg></span>FormSaathi</a>
+  <span>Fill any form by talking · Prototype</span>
+</div></footer>
+
+<script>
+  const host = location.hostname;
+  const proto = location.protocol;
+  document.getElementById('bank').href = `${proto}//${host}:8081/apply`;
+  document.getElementById('bank2').href = `${proto}//${host}:8081/apply`;
+  document.getElementById('hosp').href = `${proto}//${host}:8082/register`;
+  const row = (id, cls, text) => { const r = document.getElementById(id); r.hidden = false; r.className = 'srow ' + cls; r.textContent = text; };
+  fetch('/api/health').then(r => r.json()).then(h => {
+    row('sServer', 'on', 'Server running');
+    row('sAI', h.llm ? 'on' : 'off', h.llm ? `AI explanations on (${h.model})` : 'AI key not set — built-in form reader in use');
+    row('sScrape', h.scraper ? 'on' : 'off', h.scraper ? 'Website reader: Scrapingdog (server)' : 'Website reader: in the browser');
+  }).catch(() => row('sServer', 'err', 'Server not reachable'));
+</script>
+</body>
+</html>

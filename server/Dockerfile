@@ -1,10 +1,10 @@
-# FormSaathi local helper (CPU). Models download on first start into the "models" volume (~1 GB).
-FROM python:3.12-slim
+FROM node:22-alpine
 WORKDIR /app
-COPY requirements.txt .
-# The nvidia-* wheels are only for Windows GPU installs; this image runs Whisper and Kokoro on the CPU.
-RUN grep -v '^nvidia' requirements.txt > /tmp/req.txt && pip install --no-cache-dir -r /tmp/req.txt
-COPY app.py get_models.py ./
-ENV FS_HOST=0.0.0.0 PYTHONUNBUFFERED=1
-EXPOSE 8765
-CMD ["sh", "-c", "python get_models.py --cpu && python app.py"]
+COPY server/package.json server/package-lock.json* ./server/
+RUN cd server && npm install --omit=dev --no-audit --no-fund
+COPY server ./server
+COPY extension ./extension
+COPY demo-sites ./demo-sites
+ENV NODE_ENV=production
+EXPOSE 8080 8081 8082
+CMD ["node", "server/src/server.js"]

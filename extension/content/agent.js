@@ -1,0 +1,802 @@
+// FormSaathi conversation engine: one question at a time, confirm everything, never guess,
+// never touch secrets, submit only after a clear "yes".
+(() => {
+  const FS = window.FS;
+  if (FS.agent) return;
+  const { t, LANGS, friendlyLabel, detectLangSwitch } = FS.i18n;
+  const P = FS.parser, S = FS.scanner, ui = FS.ui, voice = FS.voice;
+
+  const YESNO = { en: ["Yes", "No"], hi: ["हाँ", "नहीं"], hinglish: ["Haan", "Nahi"] };
+  const FILLER = new Set(["hai", "he", "h", "है", "ji", "जी", "to", "toh", "तो", "yeh", "ye", "यह", "ये", "ekdum", "bilkul", "please", "sir", "madam", "its", "it's", "is", "that", "thats", "that's", "it", "bhai", "bas", "sab", "sahi", "right", "correct", "hmm", "ok", "okay", "theek", "thik", "ठीक", "सही", "बिल्कुल", "एकदम", "galat", "गलत", "wrong"]);
+  const st = {
+    lang: "hi", mode: "idle", paused: false, turn: 0,
+    fields: [], submitBtn: null, idx: 0, history: [], answers: new Map(),
+    pending: null, fails: 0, silence: 0, editReturn: null, lastPrompt: "",
+    ctx: { contextFile: null, summary: null, summaryLang: null, payload: null, sources: new Set(), purpose: "" },
+  };
+  const L = () => LANGS[st.lang] || LANGS.hi;
+  const T = (k, v) => t(st.lang, k, v);
+  const cur = () => st.fields[st.idx];
+  // "...bank's terms (KYC declaration)." → "...bank's terms" (no stray " ." left behind; a trailing stop is added by the sentence)
+  const short = (s) => String(s || "").replace(/\(.*?\)/g, "").replace(/\s+/g, " ").replace(/\s+([.,:;!?])/g, "$1").trim().replace(/[.:;,]+$/, "");
+  const labelOf = (f) => short(friendlyLabel(f.label, st.lang));
+  const maskSecrets = (s) => String(s || "").replace(/\d[\d\s-]{10,}\d/g, (m) => (m.replace(/\D/g, "").length >= 11 ? "••••••••" : m));
+
+  // ---------- field knowledge (site file + summarizer) ----------
+  function ctxField(f) {
+    const cf = st.ctx.contextFile?.fields || {};
+    return cf[f.id] || cf[f.name] || null;
+  }
+  function info(f) {
+    const s = st.ctx.summary?.fields?.[f.id] || {};
+    const c = ctxField(f) || {};
+    return { question: st.ctx.summaryLang === st.lang ? s.question : "", explain: s.explain || c.explain || f.help || "",
+      why: s.why || c.rule || "", where: s.whereToFind || c.whereToFind || "", example: s.example || c.example || "" };
+  }
+  function fieldById(id) { return st.fields.find((g) => g.id === id || g.name === id); }
+
+  function conditionHolds(f) {
+    const c = ctxField(f)?.condition;
+    if (!c) return true;
+    const g = fieldById(c.field);
+    if (!g || !S.hasValue(g)) return true; // unknown yet → ask rather than guess
+    const val = g.type === "radio" ? (g.options.find((o) => o.el.checked) || {}).value : g.type === "checkbox" ? String(g.el.checked) : g.el.value;
+    const v = String(val || "").toLowerCase();
+    if (c.equals && !c.equals.map((x) => x.toLowerCase()).includes(v)) return false;
+    if (c.notEquals && c.notEquals.map((x) => x.toLowerCase()).includes(v)) return false;
+    if (typeof c.lessThan === "number" && !(Number(v) < c.lessThan)) return false;
+    if (typeof c.greaterThan === "number" && !(Number(v) > c.greaterThan)) return false;
+    return true;
+  }
+  const visible = (f) => S.isVisible(f.type === "radio" ? f.els[0] : f.el);
+  const askable = (f) => !f.sensitive && visible(f) && conditionHolds(f);
+
+  function questionFor(f) {
+    const i = info(f);
+    const opts = (f.options || []).slice(0, 8).map((o) => short(o.label)).join(", ");
+    let q = i.question;
+    if (!q) q = f.kind === "choice" ? T("askChoice", { label: labelOf(f), options: opts })
+      : f.kind === "check" ? T("askCheck", { label: labelOf(f) }) : T("askText", { label: labelOf(f) });
+    else if (f.kind === "choice") q += " " + T("chooseOne", { options: opts });
+    if (i.why) q += " " + T("why", { why: i.why });
+    return q;
+  }
+
+  // ---------- "what is this / what do I fill / why / where" ----------
+  // How a valid answer looks, by field kind (used when the website gives no explanation of its own).
+  const FILL_HINT = { phone: "fillPhone", pincode: "fillPin", email: "fillEmail", number: "fillNumber", date: "fillDate", name: "fillName", check: "fillCheck" };
+  function fillHint(g) {
+    if (g.sensitive) return "";
+    if (g.kind === "choice") return T("chooseOne", { options: (g.options || []).slice(0, 8).map((o) => short(o.label)).join(", ") });
+    return T(FILL_HINT[g.kind] || "fillText");
+  }
+  // website / AI text often has no full stop; without one, spoken sentences run into each other
+  const endSentence = (s) => (/[.!?।]["”)]?$/.test(s.trim()) ? s.trim() : `${s.trim()}${["hi", "mr"].includes(st.lang) ? "।" : "."}`);
+  // Why a field is asked. The website's / AI's own reason comes first; else the hint printed under the
+  // field ("SMS alerts and OTP will be sent here"); else the common reason for that kind of field.
+  function reasonFor(g) {
+    const i = info(g);
+    if (i.why) return i.why;
+    // the page's own hint is in the page's language: don't read an English hint to a Hindi speaker
+    const hintFits = !["hi", "mr", "ta", "te", "bn", "gu", "kn", "ml", "pa"].includes(st.lang) || /[^\x00-\x7F]/.test(g.help || "");
+    if (g.help && g.help !== i.question && hintFits) return g.help;
+    const text = `${g.label} ${g.name || ""}`;
+    if (/aadhaa?r|आधार|\buid\b|\bpan\b|passport|voter|abha|ration/i.test(text)) return T("whyId");
+    if (/address|पता|\bpata\b/i.test(text) && g.kind === "text") return T("whyAddress");
+    const k = { phone: "whyPhone", email: "whyEmail", name: "whyName", date: "whyDate", pincode: "whyPin", choice: "whyChoice", check: "whyCheck" }[g.kind];
+    // someone else's name (father, nominee, employer…) has its own reason, which we don't know
+    if (g.kind === "name" && /father|mother|spouse|husband|wife|nominee|guardian|employer|company|pita|पिता|पति/i.test(text)) return "";
+    return k ? T(k) : "";
+  }
+  const needLine = (g) => T(g.required ? "isRequired" : "isOptional", { label: labelOf(g) });
+
+  function helpLine(g, type) {
+    const i = info(g);
+    const name = labelOf(g);
+    const reason = reasonFor(g);
+    const why = reason ? `${endSentence(reason)} ${needLine(g)}` : T(g.required ? "whyRequired" : "whyOptional", { label: name });
+    const where = i.where ? T("where", { where: i.where }) : "";
+    const parts = [];
+    if (type === "explain") parts.push(i.explain ? `${name}: ${i.explain}` : `${name}: ${fillHint(g) || T("noInfo")}`, where);
+    if (type === "fill") parts.push(i.explain ? `${name}: ${i.explain}` : "", fillHint(g), i.example && !g.sensitive ? T("example", { example: i.example }) : "", where);
+    if (type === "why") parts.push(why);
+    if (type === "need") parts.push(needLine(g), reason);
+    if (type === "where") parts.push(where || T("noWhere", { label: name }));
+    if (type === "safe") parts.push(T("safeLine"));
+    if (type === "noHave") parts.push(T("noHaveRequired", { label: name }), where, T("noHaveHelp"));
+    if (g.sensitive) parts.push(T("sensitive", { label: name })); // still: type it yourself, never spoken
+    return parts.filter(Boolean).map(endSentence).join(" ");
+  }
+
+  // After answering a question, pick the field back up with a short line — not the whole question
+  // again (that sounded like the assistant was just repeating itself).
+  function backLine(f) {
+    if (f.kind === "choice") return T("backChoice", { options: (f.options || []).slice(0, 8).map((o) => short(o.label)).join(", ") });
+    if (f.kind === "check") return T("backCheck");
+    return T("backText", { label: labelOf(f) });
+  }
+
+  // Tap-to-answer chips for people who prefer tapping to speaking (same path as typed/spoken answers).
+  function quickReplies() {
+    const [y, n] = YESNO[st.lang] || YESNO.en;
+    const yes = { label: y, value: y, kind: "primary", icon: "check" }, no = { label: n, value: n, kind: "secondary", icon: "x" };
+    const f = cur();
+    switch (st.mode) {
+      case "askLang": return ["hi", "en", "hinglish"].map((k) => ({ label: LANGS[k].name, value: LANGS[k].en, kind: "secondary" }));
+      case "askStart": return [{ label: T("yesStart"), value: "yes", kind: "primary", icon: "check" }, { label: T("notNow"), value: n, kind: "secondary" }];
+      case "confirm": return [yes, no];
+      // the review card already carries the one green Submit button; avoid a duplicate here
+      case "review": return [{ label: T("edit"), value: n, kind: "secondary", icon: "pencil" }];
+      case "ask": {
+        if (!f) return [];
+        const out = f.kind === "check" ? [yes, no]
+          : f.kind === "choice" ? f.options.slice(0, 8).map((o) => ({ label: short(o.label), value: o.label, kind: "secondary" })) : [];
+        out.push({ label: T("helpBtn"), value: T("helpBtn"), kind: "ghost", icon: "info" });
+        if (!f.required) out.push({ label: T("skipBtn"), value: "skip", kind: "ghost", icon: "skip" });
+        if (st.history.length > 1) out.push({ label: T("prevBtn"), value: "go back", kind: "ghost", icon: "back" });
+        return out;
+      }
+      default: return [];
+    }
+  }
+
+  // ---------- speaking & listening ----------
+  // Speaking and listening never overlap: every new prompt cancels the previous speech and recognition.
+  async function prompt(text, { listen = true, silence = false, show = "", kind = "", title = "" } = {}) {
+    const my = ++st.turn;
+    if (!silence) st.lastPrompt = text;
+    voice.abort();
+    ui.quick(listen ? quickReplies() : []);
+    ui.say(show || text, { kind, title });
+    ui.setState("speaking");
+    await voice.speak(text, L().tts);
+    if (my !== st.turn || st.paused) return false; // interrupted (stop / pause / typed input / edit)
+    if (listen) await listenOnce(my);
+    else ui.setState("idle");
+    return my === st.turn && !st.paused;
+  }
+
+  async function listenOnce(my) {
+    if ((await voice.micPermission()) === "denied") {
+      if (my === st.turn) ui.setState("error", T("errMic"));
+      return;
+    }
+    if (my !== st.turn || st.paused) return;
+    ui.setState("listening");
+    const r = await voice.listen(L().recog, { onInterim: (x) => ui.heard(maskSecrets(x), true) });
+    if (my !== st.turn || st.paused) return;
+    if (r.error) return onListenError(r.error);
+    st.silence = 0;
+    ui.setState("processing");
+    await FS.sleep(200); // let "Understanding your answer…" register before the reply starts
+    if (my !== st.turn) return;
+    handle(r.text, r.alts || [], r.confidence);
+  }
+
+  function onListenError(err) {
+    if (err === "no-speech" || err === "aborted") {
+      st.silence++;
+      if (st.silence <= 2) return prompt(T("silence", { q: st.lastPrompt }), { silence: true });
+      st.silence = 0;
+      return pause();
+    }
+    const msg = { "not-allowed": "errMic", "service-not-allowed": "errMic", unsupported: "noSpeech", network: "errNetwork" }[err] || "errGeneric";
+    ui.setState("error", T(msg)); // text input stays available as the fallback
+  }
+
+  // ---------- main dispatcher (speech or typed text) ----------
+  function handle(text, alts = [], confidence = 1) {
+    if (st.mode === "sensitive") return undefined; // never read, show or keep anything during a sensitive field
+    ui.heard(maskSecrets(text));
+    if (st.mode === "askLang") {
+      const code = detectLangSwitch(`${text} mein bolo`);
+      if (code) return switchLang(code, true);
+      st.fails++;
+      return st.fails >= 2 ? switchLang("hi", true) : prompt(langQuestion());
+    }
+    const f = cur();
+    const it = P.intent(text, { fields: st.fields.filter((g) => visible(g)), lang: st.lang, idle: ["idle", "askStart"].includes(st.mode),
+      current: ["ask", "confirm"].includes(st.mode) ? f : null, freeText: st.mode === "ask" && f && f.kind === "text" });
+    if (it) return command(it, f);
+
+    switch (st.mode) {
+      case "askPurpose":
+        st.ctx.purpose = text; // stays in this tab only
+        st.ctx.sources.add("user");
+        refreshBadges();
+        st.mode = "askStart";
+        return prompt(`${T("gotPurpose")} ${T("startPrompt")}`);
+      case "askStart":
+      case "idle":
+        if (P.isNo(text)) { st.mode = "idle"; return prompt(T("laterOk"), { listen: false }); }
+        return begin();
+      case "ask": return answer(f, text, alts, confidence);
+      case "confirm": return confirmReply(f, text, alts);
+      case "review":
+        if (P.isYes(text)) return submitFlow();
+        if (P.isNo(text)) return prompt(T("notSubmitted"));
+        return prompt(`${T("didntHear")} ${T("submitAsk")}`);
+      default:
+        ui.setState("idle");
+        return undefined;
+    }
+  }
+
+  function command(it, f) {
+    switch (it.type) {
+      case "lang": return switchLang(it.lang);
+      case "stop": return stop();
+      case "pause": return pause();
+      case "repeat": return repeat();
+      case "back": return goBack();
+      case "submit": return st.mode === "review" ? submitFlow() : goReview();
+      case "start": return st.mode === "askStart" || st.mode === "idle" ? begin() : repeat();
+      case "skip":
+        if (!["ask", "confirm"].includes(st.mode) || !f) return repeat();
+        if (st.pending) restorePending();
+        st.answers.set(f.id, { status: "skipped" });
+        return prompt(`${f.required ? T("cannotSkip") + " " : ""}${T("skipped")}`, { listen: false }).then((ok) => ok && advance());
+      case "explain": case "where": case "why": case "fill": case "need": case "safe": case "noHave": {
+        const asking = ["ask", "confirm"].includes(st.mode);
+        const g = it.field || (asking ? f : null);
+        if (it.type === "safe" && !g) return prompt(T("safeLine"));
+        if (!g) return prompt(T("whichHelp"));
+        // "I don't have it" on an optional field: no need to keep asking — skip it
+        if (it.type === "noHave" && asking && g === f && !f.required) {
+          if (st.pending) restorePending();
+          st.mode = "ask";
+          st.answers.set(f.id, { status: "skipped" });
+          return prompt(T("noHaveOptional", { label: labelOf(f) }), { listen: false }).then((ok) => ok && advance());
+        }
+        const line = helpLine(g, it.type);
+        if (asking) { // answer, then pick the current question back up in one short line
+          if (st.pending) restorePending();
+          st.mode = "ask";
+          return prompt(`${line} ${g === f ? backLine(f) : T("backTo") + " " + questionFor(f)}`);
+        }
+        if (st.mode === "review") return prompt(`${line} ${T("submitAsk")}`);
+        if (st.mode === "askStart") return prompt(`${line} ${T("startPrompt")}`);
+        return prompt(line);
+      }
+      case "change": {
+        if (!it.field) return prompt(T("whichField"));
+        const back = st.mode === "review" ? "review" : st.idx;
+        if (st.pending) restorePending();
+        return jumpTo(it.field, back);
+      }
+      default: return repeat();
+    }
+  }
+
+  // ---------- one field ----------
+  function answer(f, text, alts, confidence) {
+    if (/\d[\d\s-]{10,}\d/.test(text) && text.replace(/\D/g, "").length >= 11 && f.kind !== "phone") {
+      return prompt(T("typeOffer"), { kind: "lock" }); // looks like an ID/card number: not handled by voice
+    }
+    if (confidence > 0 && confidence < 0.35 && f.kind !== "choice") return fail();
+    const r = P.extract(f, text, alts);
+    if (!r.ok) return fail(r.reason, f, r);
+    st.fails = 0;
+    st.pending = { f, r, prev: snapshot(f) };
+    S.fill(f, r.value);
+    st.mode = "confirm";
+    const spoken = f.kind === "check" ? (YESNO[st.lang] || YESNO.en)[r.value ? 0 : 1] : r.speak;
+    return prompt(T("confirm", { label: labelOf(f), value: spoken }));
+  }
+
+  function confirmReply(f, text, alts) {
+    const rest = P.norm(text).replace(/[.]/g, " ").split(" ").filter((w) => w && !P.isYes(w) && !P.isNo(w) && !FILLER.has(w)).join(" ");
+    if (rest.length > 1 && f.kind !== "check") {
+      const r = P.extract(f, text, alts);
+      if (r.ok && r.value !== st.pending.r.value) { // self-correction: "nahi, 35 nahi, 53"
+        st.pending.r = r;
+        S.fill(f, r.value);
+        return prompt(T("confirm", { label: labelOf(f), value: r.speak }));
+      }
+    }
+    if (P.isYes(text)) {
+      const { r } = st.pending;
+      st.answers.set(f.id, { status: "filled", display: r.display, speak: r.speak });
+      st.pending = null;
+      return advance();
+    }
+    if (P.isNo(text)) {
+      restorePending();
+      st.mode = "ask";
+      // a name heard wrong is easiest to fix by spelling it
+      if (f.kind === "name") return prompt(`${T("ok")} ${backLine(f)} ${T("spellHint")}`);
+      return prompt(`${T("ok")} ${questionFor(f)}`);
+    }
+    return prompt(`${T("didntHear")} ${T("confirm", { label: labelOf(f), value: st.pending.r.speak })}`);
+  }
+
+  // Contextual validation: say what a valid answer looks like instead of a generic "didn't hear".
+  const VALIDATION = { phone: "valPhone", pincode: "valPin", number: "valNumber", email: "valEmail", name: "valName", date: "unclearDate" };
+  // What exactly was wrong with an answer, in the user's language: { title: "Incomplete answer", text: "I got only 9 digits…" }
+  const REASONS = new Set(["phoneShort", "phoneStart", "pinShort", "pinStart", "emailNoAt", "emailNoDomain", "ageRange"]);
+  function problemText(r, f) {
+    if (!r || !REASONS.has(r.reason)) return null;
+    const got = ["phone", "pincode"].includes(f.kind) ? P.spellDigits(r.got) : r.got;
+    return { title: T(/Short$/.test(r.reason) ? "incompleteTitle" : "wrongTitle"), text: T(r.reason, { ...r, got }) };
+  }
+  function fail(reason, f, r) {
+    st.fails++;
+    const p = problemText(r, f);
+    if (p) { // show it as an incorrect / incomplete answer, say why, then how to answer
+      const how = st.fails >= 2 ? T("typeOffer") : T(VALIDATION[f.kind] || "didntHear");
+      return prompt(`${p.text} ${how}`, { kind: "warn", title: p.title });
+    }
+    if (st.fails >= 2) return prompt(T("typeOffer"));
+    if (reason === "nomatch" && f) return prompt(T("noMatch", { options: f.options.map((o) => short(o.label)).join(", ") }));
+    if (f && VALIDATION[f.kind]) return prompt(T(VALIDATION[f.kind]));
+    return prompt(T("didntHear"));
+  }
+
+  function snapshot(f) {
+    if (f.type === "radio") return f.options.findIndex((o) => o.el.checked);
+    if (f.type === "checkbox") return f.el.checked;
+    return f.el.value;
+  }
+  function restorePending() {
+    const p = st.pending;
+    if (!p) return;
+    const f = p.f;
+    if (f.type === "radio") { if (p.prev >= 0) f.options[p.prev].el.click(); else S.clear(f); }
+    else if (f.type === "checkbox") S.fill(f, p.prev);
+    else S.fill(f, p.prev);
+    st.pending = null;
+  }
+
+  // ---------- navigation ----------
+  function advance() {
+    if (st.editReturn === "review") { st.editReturn = null; return goReview(); }
+    if (typeof st.editReturn === "number") { st.idx = st.editReturn; st.editReturn = null; return askCurrent(); }
+    st.idx++;
+    return askCurrent();
+  }
+
+  async function askCurrent() {
+    while (st.idx < st.fields.length) {
+      const f = cur();
+      if (!visible(f)) { st.answers.set(f.id, { status: "na" }); st.idx++; continue; }
+      if (!f.sensitive && !conditionHolds(f)) {
+        st.answers.set(f.id, { status: "na" });
+        const why = info(f).why;
+        if (why && !(await prompt(`${T("notApplicable", { label: labelOf(f) })} ${why}`, { listen: false }))) return;
+        st.idx++;
+        continue;
+      }
+      if (f.sensitive) {
+        st.answers.set(f.id, { status: "sensitive" });
+        return askSensitive(f);
+      }
+      return ask(f);
+    }
+    return goReview();
+  }
+
+  // ---------- sensitive fields (OTP, password, PIN, card, Aadhaar…) ----------
+  // The question IS spoken, but FormSaathi never listens for, reads, shows or stores the answer:
+  // the mic stays off, and anything typed into FormSaathi's own box during this step is discarded.
+  // The person types the value straight into the form; FormSaathi moves on when the field is filled
+  // or when they tap "Done".
+  const CONTINUE = "\u0000fs-continue"; // chip value nobody can type or say
+  function sensitiveText(f) {
+    const i = info(f);
+    const parts = [];
+    if (i.question) parts.push(i.question);
+    if (i.where) parts.push(T("where", { where: i.where }));
+    parts.push(T("sensitive", { label: labelOf(f) })); // always last: "type it yourself, I won't listen"
+    return parts.map(endSentence).join(" ");
+  }
+  // Mic is off during a secret field; tapping it means "done, next question".
+  function sensitiveWait() {
+    if (st.mode !== "sensitive") return;
+    ui.quick(sensitiveChips());
+    ui.setState("idle", T("tapWhenDone"));
+  }
+  function sensitiveChips() {
+    return [{ label: T("doneBtn"), value: CONTINUE, kind: "primary", icon: "check" },
+      { label: T("helpBtn"), value: T("helpBtn"), kind: "ghost", icon: "info" }];
+  }
+  // During a secret field only a question with no digits is read (digits could be the secret itself).
+  function sensitiveHelp(text) {
+    if (/\d/.test(text)) return null;
+    const f = cur();
+    const it = P.intent(text, { fields: st.fields.filter((g) => visible(g)), lang: st.lang, current: f });
+    if (!it || !["explain", "fill", "why", "where", "need", "safe", "noHave"].includes(it.type)) return null;
+    const g = it.field || f;
+    return prompt(`${helpLine(g, it.type)} ${g === f ? "" : T("backTo") + " " + sensitiveText(f)}`.trim(), { listen: false, kind: "lock" })
+      .then((ok) => ok && sensitiveWait());
+  }
+  // Listening during a secret field. What is heard is never shown, echoed or kept: no interim text,
+  // no "you said…". Only a question or "done / skip" is acted on; anything with a number in it (it
+  // could be the secret itself) is dropped on the spot.
+  const SAID_DONE = /^(ok |okay |haan |han |ji )?(done|i('?m| am) done|finished|filled|i (have )?(typed|filled|entered) it|typed|next|go on|continue|ho gaya|ho gya|hogaya|bhar diya|bhar diya hai|likh diya|daal diya|aage|aage badho|aage chalo|हो गया|होगया|भर दिया|लिख दिया|डाल दिया|आगे|आगे बढ़ो|आगे चलो)( hai| please| ji)?$/;
+  async function listenSensitive() {
+    const my = ++st.turn;
+    voice.stopSpeaking();
+    if ((await voice.micPermission()) === "denied") { if (my === st.turn) ui.setState("error", T("errMic")); return undefined; }
+    if (my !== st.turn || st.mode !== "sensitive") return undefined;
+    ui.quick(sensitiveChips());
+    ui.setState("listening");
+    const r = await voice.listen(L().recog); // no onInterim: nothing heard is put on screen
+    if (my !== st.turn || st.mode !== "sensitive") return undefined;
+    if (r.error) {
+      if (["not-allowed", "service-not-allowed"].includes(r.error)) return ui.setState("error", T("errMic"));
+      return sensitiveWait(); // silence: just wait again
+    }
+    const text = String(r.text || "");
+    const t = P.norm(text);
+    // digits, or spoken numbers long enough to be part of an ID/OTP → never kept, never repeated
+    if (/\d/.test(text) || P.wordsToNumbers(text).replace(/\D/g, "").length >= 3) {
+      return prompt(T("notHereSpoken"), { listen: false, kind: "lock" }).then((ok) => ok && sensitiveWait());
+    }
+    if (SAID_DONE.test(t)) return leaveSensitive();
+    const f = cur();
+    const it = P.intent(text, { fields: st.fields.filter((g) => visible(g)), lang: st.lang, current: f });
+    if (it && it.type === "skip") {
+      if (f.required) return prompt(`${T("cannotSkip")} ${T("tapWhenDone")}`, { listen: false, kind: "lock" }).then((ok) => ok && sensitiveWait());
+      st.answers.set(f.id, { status: "skipped" });
+      return leaveSensitive();
+    }
+    if (it && ["stop", "pause", "back", "lang", "repeat"].includes(it.type)) return command(it, f);
+    const helped = sensitiveHelp(text);
+    if (helped) return helped;
+    return prompt(T("onlyQuestions"), { listen: false, kind: "lock" }).then((ok) => ok && sensitiveWait());
+  }
+  async function askSensitive(f, back = null) {
+    st.mode = "sensitive";
+    st.sensitiveBack = back;
+    if (st.history[st.history.length - 1] !== st.idx) st.history.push(st.idx);
+    S.highlight(f);
+    ui.explain(info(f).explain);
+    ui.note("");
+    // move on by itself once the person has typed the value into the form field
+    const el = f.type === "radio" ? f.els[0] : f.el;
+    if (st.sensitiveOff) st.sensitiveOff();
+    const onChange = () => { if (st.mode === "sensitive" && cur() === f && S.hasValue(f)) leaveSensitive(); };
+    // a field with a fixed length (OTP, PIN) is complete as soon as the last digit is typed
+    const onInput = () => { const max = Number(el.maxLength); if (max > 0 && String(el.value || "").length >= max) onChange(); };
+    el.addEventListener("change", onChange);
+    el.addEventListener("input", onInput);
+    st.sensitiveOff = () => { el.removeEventListener("change", onChange); el.removeEventListener("input", onInput); st.sensitiveOff = null; };
+    const ok = await prompt(sensitiveText(f), { listen: false, kind: "lock" });
+    if (ok) sensitiveWait();
+    try { el.focus({ preventScroll: false }); } catch { /* field may be gone */ }
+  }
+  // A required secret field must be filled in the form before moving on. Only whether it is empty
+  // or fails the form's own check is looked at — never the value itself.
+  function sensitiveProblem(f) {
+    if (!f) return "";
+    const el = f.type === "radio" ? f.els[0] : f.el;
+    if (!S.hasValue(f)) return f.required ? "sensitiveEmpty" : "";
+    try { if (el.checkValidity && !el.checkValidity()) return "sensitiveInvalid"; } catch { /* detached */ }
+    // Aadhaar is always 12 digits: only the count is checked, the digits are never read out or kept
+    if (/aadhaa?r|आधार|\buid\b/i.test(`${f.label} ${f.name || ""}`) && String(el.value || "").replace(/\D/g, "").length !== 12) return "sensitiveInvalid";
+    return "";
+  }
+  async function leaveSensitive() {
+    if (st.mode !== "sensitive") return undefined;
+    const f = cur();
+    const problem = sensitiveProblem(f);
+    if (problem) {
+      voice.stopSpeaking();
+      const ok = await prompt(T(problem, { label: labelOf(f) }), { listen: false, kind: "warn", title: T(problem === "sensitiveEmpty" ? "incompleteTitle" : "wrongTitle") });
+      if (ok) sensitiveWait();
+      const el = f.type === "radio" ? f.els[0] : f.el;
+      try { el.focus({ preventScroll: false }); } catch { /* field may be gone */ }
+      return undefined;
+    }
+    if (st.sensitiveOff) st.sensitiveOff();
+    st.turn++;
+    voice.stopSpeaking();
+    st.mode = "ask";
+    const back = st.sensitiveBack;
+    st.sensitiveBack = null;
+    if (back === "review") return goReview();
+    st.idx++;
+    return askCurrent();
+  }
+
+  function ask(f) {
+    st.mode = "ask";
+    st.fails = 0;
+    if (st.history[st.history.length - 1] !== st.idx) st.history.push(st.idx);
+    S.highlight(f);
+    const list = st.fields.filter(askable);
+    const pos = Math.max(1, list.indexOf(f) + 1);
+    ui.progress(pos, list.length);
+    ui.explain(info(f).explain);
+    ui.note("");
+    return prompt(questionFor(f));
+  }
+
+  function goBack() {
+    if (st.pending) restorePending();
+    if (st.mode === "review") { st.idx = st.history[st.history.length - 1] ?? 0; ui.summary(null); return ask(cur()); }
+    st.history.pop();
+    const prev = st.history.pop();
+    if (prev === undefined) { st.history.push(st.idx); return prompt(`${T("backAtStart")} ${questionFor(cur())}`); }
+    st.idx = prev;
+    return ask(cur());
+  }
+
+  function jumpTo(f, back) {
+    ui.summary(null);
+    st.idx = st.fields.indexOf(f);
+    st.editReturn = back;
+    if (f.sensitive) {
+      st.editReturn = null;
+      return askSensitive(f, back);
+    }
+    return ask(f);
+  }
+
+  // A value typed straight into the page can still be wrong (e.g. a 9-digit mobile number): check it.
+  function problemOf(f) {
+    if (f.sensitive || !visible(f) || f.type === "radio" || f.type === "checkbox") return null;
+    return problemText(P.checkValue(f, f.el.value), f);
+  }
+  function rows() {
+    return st.fields.filter((f) => visible(f) && (f.sensitive || conditionHolds(f)))
+      .map((f) => {
+        const p = problemOf(f);
+        return { id: f.id, label: short(f.label), value: S.display(f), locked: f.sensitive, problem: p && p.text, problemTitle: p && p.title };
+      });
+  }
+
+  function goReview() {
+    st.mode = "review";
+    S.unhighlight();
+    ui.explain("");
+    const n = st.fields.filter(askable).length;
+    ui.progress(n, n, T("reviewTitle"));
+    const parts = st.fields.filter((f) => !f.sensitive && visible(f) && S.hasValue(f)).map((f) => {
+      const a = st.answers.get(f.id);
+      const v = f.kind === "check" ? (YESNO[st.lang] || YESNO.en)[f.el.checked ? 0 : 1] : a?.speak || S.display(f);
+      return `${labelOf(f)}: ${v}.`;
+    });
+    // Speak every answer; on screen show a short line followed by the editable answer card.
+    const list = rows();
+    const bad = list.filter((r) => r.problem);
+    const warn = bad.length ? `${T("reviewProblems", { n: bad.length })} ${bad.map((r) => `${r.label}: ${r.problem}`).join(" ")}` : "";
+    const shown = bad.length ? T("reviewProblems", { n: bad.length }) : `${T("review")} ${T("submitAsk")}`;
+    ui.say(shown, bad.length ? { kind: "warn", title: T(bad.every((r) => r.problemTitle === T("incompleteTitle")) ? "incompleteTitle" : "wrongTitle") } : {});
+    ui.summary(list);
+    return prompt(bad.length ? warn : `${T("review")} ${parts.join(" ")} ${T("submitAsk")}`, { show: shown });
+  }
+
+  async function submitFlow() {
+    const wrong = st.fields.find((f) => problemOf(f));
+    if (wrong) { // never submit a known-wrong answer; say which one and why
+      st.mode = "review";
+      ui.summary(rows());
+      S.highlight(wrong);
+      const p = problemOf(wrong);
+      return prompt(`${labelOf(wrong)}: ${p.text}`, { kind: "warn", title: p.title });
+    }
+    const missingSecret = st.fields.filter((f) => f.sensitive && f.required && visible(f) && !S.hasValue(f));
+    if (missingSecret.length) {
+      st.mode = "review";
+      ui.summary(rows());
+      S.highlight(missingSecret[0]);
+      return prompt(T("needSensitive", { list: missingSecret.map(labelOf).join(", ") }), { kind: "lock" });
+    }
+    const missing = st.fields.find((f) => !f.sensitive && f.required && askable(f) && !S.hasValue(f));
+    if (missing) { ui.note(T("cannotSkip")); return jumpTo(missing, "review"); }
+    st.mode = "done";
+    ui.summary(null);
+    await prompt(T("submitted"), { listen: false });
+    const form = st.submitBtn?.form || st.fields[0]?.el.form;
+    S.unhighlight();
+    st.answers.clear();
+    if (st.submitBtn) st.submitBtn.click();
+    else if (form) form.requestSubmit ? form.requestSubmit() : form.submit();
+  }
+
+  // ---------- session ----------
+  function refreshBadges() {
+    const order = ["file", "site", "user", "builtin"].filter((k) => st.ctx.sources.has(k));
+    ui.badges(order);
+  }
+
+  function langQuestion() {
+    return "नमस्ते! किस भाषा में बात करें — हिन्दी, English, या Hinglish? Which language: Hindi, English or Hinglish?";
+  }
+
+  async function switchLang(code, fromChooser = false) {
+    st.lang = code;
+    await FS.store.setLang(code);
+    ui.setLang(code);
+    if (st.ctx.payload) {
+      FS.context.resummarize(st.ctx.payload, code).then((s) => {
+        if (s && !s.error && st.lang === code) { st.ctx.summary = s; st.ctx.summaryLang = code; }
+      });
+    }
+    if (fromChooser) { st.mode = "loading"; return startSession(true); }
+    await prompt(T("langChanged"), { listen: false });
+    return repeat();
+  }
+
+  function repeat() {
+    if (st.paused) { st.paused = false; ui.setState("idle"); }
+    const f = cur();
+    if (st.mode === "sensitive" && f) return askSensitive(f, st.sensitiveBack);
+    if (st.mode === "ask" && f) return ask(f);
+    if (st.mode === "confirm" && st.pending) return prompt(T("confirm", { label: labelOf(f), value: st.pending.r.speak }));
+    if (st.mode === "review") return goReview();
+    if (st.mode === "askLang") return prompt(langQuestion());
+    return prompt(st.lastPrompt || T("startPrompt"));
+  }
+
+  function pause() {
+    st.turn++;
+    st.paused = true;
+    voice.abort();
+    voice.stopSpeaking();
+    ui.setState("paused"); // the label "Tap to continue" says it; no extra chat message
+  }
+
+  function stop() {
+    st.turn++;
+    st.paused = false;
+    voice.abort();
+    voice.stopSpeaking();
+    if (st.pending) restorePending();
+    S.unhighlight();
+    st.answers.clear(); // nothing kept
+    st.mode = "idle";
+    st.history = [];
+    ui.summary(null);
+    ui.quick([]);
+    ui.progress(0, 0);
+    ui.explain("");
+    ui.heard("");
+    ui.setState("idle");
+    ui.say(T("stopped"));
+  }
+
+  function begin() {
+    st.idx = 0;
+    st.history = [];
+    st.answers.clear();
+    st.editReturn = null;
+    return askCurrent();
+  }
+
+  async function startSession(skipLangCheck = false) {
+    const my = ++st.turn;
+    ui.open();
+    ui.summary(null);
+    ui.note("");
+    if (!skipLangCheck) {
+      const saved = await FS.store.getLang();
+      if (!saved) { st.mode = "askLang"; st.fails = 0; return prompt(langQuestion()); }
+      st.lang = saved;
+      ui.setLang(saved);
+    }
+    st.mode = "loading";
+    const scan = S.scan(st.ctx.contextFile?.sensitiveFields || []);
+    st.fields = scan.fields;
+    st.submitBtn = scan.submit;
+    if (!st.fields.length) return prompt(T("noForm"), { listen: false });
+
+    // Greeting is generated from the detected form, never hard-coded.
+    const name = formName();
+    ui.setForm(name);
+    ui.progress(0, 0);
+    const hello = name ? T("greetForm", { form: name }) : T("greetAny");
+    ui.say(hello, { listenAgain: false });
+    ui.setState("thinking");
+    const greet = voice.speak(hello, L().tts);
+    if (!st.ctx.summary) {
+      const gathered = FS.context.gather(st.fields, st.lang).then((g) => {
+        st.ctx.contextFile = g.contextFile;
+        st.ctx.summary = g.summary && !g.summary.error ? g.summary : null;
+        st.ctx.summaryLang = st.lang;
+        st.ctx.payload = g.payload;
+        if (g.contextFile) st.ctx.sources.add("file");
+        if (g.pages.length || g.summary?.mode === "llm") st.ctx.sources.add("site");
+        if (!st.ctx.sources.size) st.ctx.sources.add("builtin");
+        const lines = [];
+        if (g.summary?.error) lines.push(T("serverDown"));
+        else if (g.summary?.mode === "heuristic") lines.push(T("keyNotSet"));
+        if (g.injections) lines.push(T("injectionIgnored", { n: g.injections }));
+        ui.info(lines);
+        // context file may name extra sensitive fields — re-scan (it can only add, never remove)
+        if (g.contextFile?.sensitiveFields?.length) {
+          const re = S.scan(g.contextFile.sensitiveFields);
+          st.fields = re.fields; st.submitBtn = re.submit;
+        }
+        refreshBadges();
+        return g;
+      }).catch(() => null);
+      await Promise.race([gathered, FS.sleep(9000)]);
+    }
+    await greet;
+    if (my !== st.turn) return;
+    if (!st.ctx.sources.size) { st.ctx.sources.add("builtin"); refreshBadges(); }
+    const purpose = st.ctx.purpose || st.ctx.summary?.purpose || st.ctx.contextFile?.purpose || "";
+    if (!purpose && !name) { st.mode = "askPurpose"; return prompt(T("askPurpose")); }
+    st.mode = "askStart";
+    // One short purpose sentence (skipped when it only repeats the form's name), then the question.
+    const first = String(purpose).split(/(?<=[.!?।])\s/)[0].trim();
+    const same = (a, b) => a.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "").includes(b.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""));
+    // Hindi users should not hear an English sentence from the site mid-greeting.
+    const fitsLang = st.lang !== "hi" || /[ऀ-ॿ]/.test(first);
+    // A real purpose is a sentence; a page title ("X (OPD) - Hospital") would only repeat the form name.
+    const isSentence = /[.!?।]$/.test(first) && first.split(/\s+/).length >= 6;
+    const repeatsName = name && (same(name, first) || (same(first, name) && !isSentence));
+    const purposeLine = first && fitsLang && isSentence && !repeatsName ? `${first} ` : "";
+    return prompt(`${purposeLine}${T("ready")}`);
+  }
+
+  // The form's own heading (or page title) is its name: "Savings Account Opening Form".
+  function formName() {
+    // Page heading first; a heading inside the form only as fallback (legends name fields, not forms).
+    const form = st.fields[0]?.el.closest("form");
+    const h = document.querySelector("main h1") || document.querySelector("h1") || form?.querySelector("h2, h3");
+    const raw = (h && h.textContent) || document.title.split(/\s[—|–-]\s/)[0] || "";
+    return raw.replace(/\(.*?\)/g, "").replace(/[*:]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
+  }
+
+  // ---------- UI handlers ----------
+  const handlers = {
+    onMic() {
+      if (!ui.isOpen() || st.mode === "idle") return startSession();
+      if (st.paused) { st.paused = false; return repeat(); }
+      // secret field: a tap while talking stops the talking; a tap while listening stops listening;
+      // otherwise it listens for a question ("what is Aadhaar?") or "done" — never for the value
+      if (st.mode === "sensitive") {
+        if (ui.getState() === "speaking") { voice.stopSpeaking(); return undefined; }
+        if (st._listening) { st.turn++; voice.abort(); return sensitiveWait(); }
+        return listenSensitive();
+      }
+      if (st._listening) return pause(); // tap while listening → pause
+      voice.stopSpeaking(); // tap while speaking → stop talking and listen now
+      return listenOnce(++st.turn);
+    },
+    onClose() { stop(); ui.close(); },
+    onRepeat: () => repeat(),
+    onPause: () => (st.paused ? (st.paused = false, repeat()) : pause()),
+    onStop: () => stop(),
+    onSend(text) {
+      if (st.mode === "sensitive") {
+        if (text === CONTINUE) return leaveSensitive();
+        st.turn++;
+        voice.abort();
+        voice.stopSpeaking();
+        const helped = sensitiveHelp(text); // "what is OTP?" is answered…
+        if (helped) return helped;
+        // …anything else typed into FormSaathi's box instead of the form is discarded, never echoed
+        return prompt(T("notHere"), { listen: false, kind: "lock" }).then((ok) => ok && sensitiveWait());
+      }
+      st.turn++;
+      voice.abort();
+      voice.stopSpeaking();
+      ui.setState("idle");
+      if (st.paused) st.paused = false;
+      handle(text, [], 1);
+    },
+    onEdit(id) {
+      st.turn++;
+      voice.abort();
+      voice.stopSpeaking();
+      const f = fieldById(id);
+      if (f) jumpTo(f, "review");
+    },
+    onSubmit() { st.turn++; voice.abort(); voice.stopSpeaking(); return submitFlow(); },
+    onLang(code) { st.turn++; voice.abort(); return switchLang(code, st.mode === "askLang"); },
+    // cut the current speech short and go straight to listening
+    onStopSpeaking() { voice.stopSpeaking(); },
+    onRestart() { stop(); return startSession(true); },
+    onRate(r) { voice.setRate(r); FS.store.setPref("rate", r); },
+  };
+
+  // track listening state for mic-tap behaviour
+  const origSetState = ui.setState;
+  ui.setState = (s, msg) => { st._listening = s === "listening"; origSetState(s, msg); };
+
+  FS.agent = { handlers, state: st, handle, startSession };
+})();

@@ -1,15 +1,5 @@
-# secrets (API keys)
+node_modules/
 .env
-
-# local models and environments (downloaded by setup.ps1)
-server/.venv/
-server/models/
-__pycache__/
-*.pyc
-
-# tests
-tests/node_modules/
-tests/output/
-
+*.log
 .DS_Store
-Thumbs.db
+.claude/settings.local.json

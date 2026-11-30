@@ -1,0 +1,131 @@
+// FormSaathi server — zero-framework Node HTTP.
+//   :8080  landing page + summarizer API + extension files (for "try without installing" demo mode)
+//   :8081  Demo site 1 — Gramin Bank (HAS /.well-known/formsaathi.json)
+//   :8082  Demo site 2 — Sehat Hospital (NO context file; understood from its own pages)
+// Starts without any API key. With GROQ_API_KEY (or ANTHROPIC_API_KEY) set, field explanations come from an AI model.
+
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { summarize, llmConfigured, modelName } from "./summarizer.js";
+import { scrapeSite, scraperConfigured } from "./scraper.js";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(here, "..", "..");
+const PORT_API = Number(process.env.PORT_API || 8080);
+const PORT_BANK = Number(process.env.PORT_BANK || 8081);
+const PORT_HOSPITAL = Number(process.env.PORT_HOSPITAL || 8082);
+
+const MIME = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
+  ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8", ".pdf": "application/pdf",
+};
+
+function apiBase(req) {
+  if (process.env.PUBLIC_API_URL) return process.env.PUBLIC_API_URL.replace(/\/$/, "");
+  const host = (req.headers.host || "localhost").replace(/:\d+$/, "");
+  const proto = req.headers["x-forwarded-proto"] || "http";
+  return `${proto}://${host}:${PORT_API}`;
+}
+
+function send(res, status, body, type = "text/plain; charset=utf-8", extra = {}) {
+  res.writeHead(status, { "Content-Type": type, "X-Content-Type-Options": "nosniff", ...extra });
+  res.end(body);
+}
+
+function serveStatic(req, res, baseDir, { inject = false } = {}) {
+  let urlPath = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  if (urlPath.endsWith("/")) urlPath += "index.html";
+  if (!path.extname(urlPath) && !urlPath.startsWith("/.well-known")) urlPath += ".html";
+  const file = path.resolve(baseDir, "." + urlPath);
+  if (!file.startsWith(path.resolve(baseDir))) return send(res, 403, "Forbidden");
+  fs.readFile(file, (err, data) => {
+    if (err) return send(res, 404, "<h1>404 — page not found</h1>", MIME[".html"]);
+    const ext = path.extname(file);
+    let body = data;
+    if (inject && ext === ".html") body = data.toString("utf8").replaceAll("{{FORMSAATHI_API}}", apiBase(req));
+    send(res, 200, body, MIME[ext] || "application/octet-stream", {
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store",
+    });
+  });
+}
+
+function readJson(req, limit = 400_000) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", (c) => {
+      size += c.length;
+      if (size > limit) { reject(new Error("too large")); req.destroy(); }
+      else chunks.push(c);
+    });
+    req.on("end", () => {
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}")); }
+      catch { reject(new Error("bad json")); }
+    });
+    req.on("error", reject);
+  });
+}
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+async function apiHandler(req, res) {
+  const { pathname } = new URL(req.url, "http://x");
+  if (req.method === "OPTIONS") return send(res, 204, "", "text/plain", CORS);
+
+  if (pathname === "/api/health") {
+    return send(res, 200, JSON.stringify({
+      ok: true,
+      llm: llmConfigured(),
+      model: modelName(),
+      scraper: scraperConfigured(),
+      message: llmConfigured() ? "AI summarizer ready" : "API key not set — using built-in form reader (voice flow still works)",
+    }), MIME[".json"], CORS);
+  }
+
+  if (pathname === "/api/summarize" && req.method === "POST") {
+    try {
+      const body = await readJson(req);
+      const started = Date.now();
+      // Scrapingdog flow: the extension sent only the form page; the server reads the rest of the site.
+      let site = null;
+      if (body.scrape) {
+        site = await scrapeSite(String(body.url || ""), {
+          links: Array.isArray(body.links) ? body.links.slice(0, 150) : [],
+          topic: `${body.title || ""} ${body.heading || ""}`,
+        }).catch((e) => { console.error("[scraper]", e?.message || e); return null; });
+        if (site) { body.pages = site.pages; body.contextFile = site.contextFile; }
+      }
+      const out = await summarize(body);
+      return send(res, 200, JSON.stringify({ ...out, ...(body.scrape ? { site } : {}), ms: Date.now() - started }), MIME[".json"], CORS);
+    } catch (err) {
+      return send(res, 400, JSON.stringify({ error: String(err.message || err) }), MIME[".json"], CORS);
+    }
+  }
+
+  if (pathname.startsWith("/ext/")) {
+    req.url = req.url.replace(/^\/ext/, "");
+    return serveStatic(req, res, path.join(ROOT, "extension"));
+  }
+  return serveStatic(req, res, path.join(here, "..", "public"), { inject: true });
+}
+
+function start(port, handler, name) {
+  http.createServer((req, res) => {
+    Promise.resolve(handler(req, res)).catch((e) => send(res, 500, String(e)));
+  }).listen(port, "0.0.0.0", () => console.log(`[FormSaathi] ${name} → http://localhost:${port}`));
+}
+
+start(PORT_API, apiHandler, "Main screen + API");
+start(PORT_BANK, (q, s) => serveStatic(q, s, path.join(ROOT, "demo-sites", "gramin-bank"), { inject: true }), "Demo 1: Gramin Bank (with context file)");
+start(PORT_HOSPITAL, (q, s) => serveStatic(q, s, path.join(ROOT, "demo-sites", "sehat-hospital"), { inject: true }), "Demo 2: Sehat Hospital (no context file)");
+console.log(`[FormSaathi] Site reader: ${scraperConfigured() ? "Scrapingdog (server-side)" : "user's browser (SCRAPINGDOG_API_KEY not set)"}`);
+console.log(`[FormSaathi] AI summarizer: ${llmConfigured() ? `on (${modelName()})` : "API key not set — built-in reader in use"}`);

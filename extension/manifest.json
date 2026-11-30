@@ -1,19 +1,29 @@
 {
   "manifest_version": 3,
-  "name": "FormSaathi - fill any form by talking",
+  "name": "FormSaathi — fill any form by talking",
   "short_name": "FormSaathi",
   "version": "0.1.0",
-  "description": "Talk to fill any online form in Hindi, English, Hinglish and more Indian languages. Runs on your own computer.",
-  "permissions": ["storage", "offscreen", "activeTab", "scripting"],
-  "host_permissions": ["http://127.0.0.1:8765/*"],
+  "description": "Voice assistant that helps you fill any online form in Hindi, English, Hinglish and more Indian languages.",
+  "permissions": ["storage"],
+  "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "background.js" },
+  "action": { "default_title": "FormSaathi", "default_popup": "popup.html" },
   "content_scripts": [
     {
-      "matches": ["http://*/*", "https://*/*"],
-      "js": ["i18n.js", "content.js"],
-      "run_at": "document_idle"
+      "matches": ["http://*/*", "https://*/*", "file:///*"],
+      "js": [
+        "content/core.js",
+        "content/i18n.js",
+        "content/scanner.js",
+        "content/parser.js",
+        "content/context.js",
+        "content/voice.js",
+        "content/ui.js",
+        "content/agent.js",
+        "content/main.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
     }
-  ],
-  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
-  "action": { "default_title": "FormSaathi", "default_icon": { "16": "icons/16.png", "48": "icons/48.png" } }
+  ]
 }

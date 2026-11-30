@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FormSaathi</title>
+<style>
+  body { width: 320px; margin: 0; font: 15px/1.45 system-ui, "Segoe UI", sans-serif; color: #111827; }
+  header { background: #1e3a8a; color: #fff; padding: 12px 14px; font-weight: 800; font-size: 18px; }
+  header span { color: #ffb366; }
+  main { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  label { font-weight: 600; font-size: 13px; color: #374151; display: block; margin-bottom: 4px; }
+  select, input { width: 100%; box-sizing: border-box; font: inherit; padding: 7px 8px; border: 1px solid #d1d5db; border-radius: 8px; }
+  .status { border-radius: 8px; padding: 8px 10px; font-size: 13px; background: #f3f4f6; }
+  .ok { background: #ecfdf5; color: #065f46; } .warn { background: #fffbeb; color: #92400e; } .bad { background: #fef2f2; color: #991b1b; }
+  .tip { font-size: 13px; color: #4b5563; }
+  .priv { font-size: 12px; color: #6b7280; border-top: 1px solid #e5e7eb; padding-top: 8px; }
+</style>
+</head>
+<body>
+<header>Form<span>Saathi</span></header>
+<main>
+  <div><label for="lang">Language / भाषा</label><select id="lang"></select></div>
+  <p class="tip">Open any page with a form and tap the big orange mic. Say “Help me fill this” or “Mujhe form bharna hai”.</p>
+  <div><label for="api">FormSaathi server</label><input id="api" placeholder="http://localhost:8080"></div>
+  <div class="status" id="status">Checking server…</div>
+  <p class="priv">🔒 Your answers are not saved after the session — only your language and speaking speed are remembered. FormSaathi never asks for passwords, OTPs, card or Aadhaar numbers; you type those yourself. Voice is turned into text by the browser’s speech service (Google, in Chrome). Only website text and form labels go to the summarizer, never what you say or type.</p>
+</main>
+<script src="content/core.js"></script>
+<script src="content/i18n.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

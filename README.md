@@ -1,125 +1,141 @@
 # FormSaathi — fill any online form by talking
 
-FormSaathi is a Chrome extension that helps people fill **any** online form just by speaking, in **Hindi, English and Hinglish**, with Tamil, Bengali, Marathi, Telugu, Kannada and Gujarati in the same language list. It is built for first‑time, rural, elderly and low‑literacy users, and for anyone who finds typing hard.
+FormSaathi is a **Chrome extension** that helps first-time, rural, elderly and low-literacy users, non-English speakers and anyone who finds typing hard fill **any** online form by voice. It starts with **Hindi, English and Hinglish**. Tamil, Bengali, Marathi, Telugu, Kannada and Gujarati are in the language list.
 
-**Hearing and voice run on your own computer**: speech recognition (a Whisper model trained on Indian‑accented Hindi and Hinglish) and the voice (Kokoro). Your voice never leaves the machine. The AI that reads the website and understands each answer is **Groq** (`openai/gpt-oss-120b`, fast and hosted): it receives website text and the *text* of each spoken answer, never audio, and never passwords, OTPs, card or ID numbers, which are never spoken. Optional: **ScrapingDog** reads the public form page when a session starts, and when someone asks about a field it re-reads the page and searches the web for that field. It is only ever sent the page address (without the query string) and a search built from the field label and page title, never what the person said.
+> Tap the big orange mic → say *"Help me fill this"* / *"Mujhe form bharna hai"* → answer one question at a time → hear everything read back → say *"haan"* to submit.
 
-**Quick start:** copy `.env.example` to `.env` and add your `GROQ_API_KEY`, run `docker compose up`, then load the `extension` folder in Chrome (see [Run with Docker](#run-with-docker)). Without a key everything still starts, and the panel says the key is not set.
+---
 
-Pitch deck: [docs/FormSaathi-pitch-deck.pdf](docs/FormSaathi-pitch-deck.pdf)
+## Quick start (one command)
 
-> Built for the Scaler × Wispr Flow hackathon.
+```bash
+docker compose up --build
+```
 
-## How it works
+| URL | What it is |
+|---|---|
+| http://localhost:8080 | Main screen: status (shows **"API key not set"** if you have no key), demo links, install steps |
+| http://localhost:8081/apply | **Demo site 1:** Gramin Sahayak Bank savings-account (KYC) form. **Has** `/.well-known/formsaathi.json` |
+| http://localhost:8082/register | **Demo site 2:** Sehat District Hospital OPD registration. **No** context file, plus a hidden prompt-injection test |
 
-1. **Finds forms by itself.** When a page loads, FormSaathi scans for text boxes, dropdowns, radio buttons and checkboxes. If there is a form, a large floating 🎙 button appears. There is no per‑form setup.
-2. **Learns what the form is for**, in this order:
-   1. an optional context file at `/.well-known/formsaathi.json` (purpose, plain‑language explanations, rules, documents, private fields);
-   2. the website itself: always the form page, the homepage, the sitemap and up to ~10 same‑site pages such as About, FAQ, Help and Contact, summarised by the LLM (Groq);
-   3. if it is still unclear, it asks the user: *"Yeh form kis kaam ke liye hai?"*
-3. The user taps the mic and says *"Help me fill this"* / *"Mujhe form bharna hai"*.
-4. It asks **one question at a time** in the user's language, scrolls to the field, highlights it, and types the answer in while the user watches.
-5. *"What does this mean?"*, *"Why is this needed?"*, *"Yeh form kis liye hai?"* or *"Yeh kahan milega?"* gets a short answer from the website itself, then the same question again. With a ScrapingDog key the helper re-reads the live page and runs a Google search for that field (for example *"what is IFSC code in Gramin Bank account form"*) at the same time, and the LLM answers from both (about 6 s); otherwise it uses the pages FormSaathi already read in the browser.
-6. It **skips** questions that don't apply (site rules, or fields that are hidden), and **never guesses**.
-7. *"Go back"*, *"change my name"* or *"naam badalna hai"* jump to that field and update it.
-8. At the end it **reads back every answer**, shows a summary with ✏️ Edit buttons, and submits **only after a clear yes**.
+**No secret key is needed.** Without a key, FormSaathi uses its built-in form reader: form labels, help text, the site context file and FAQ answers from the site. To turn on the AI summarizer, set a Groq key before starting (or `ANTHROPIC_API_KEY` to use Claude instead):
 
-### Voice and screen
+```bash
+GROQ_API_KEY=gsk_... docker compose up --build
+```
 
-* Every question is spoken aloud and shown in a side panel. The panel also shows a progress count (*4 / 9*), the raw transcript (*"You said: …"*), a listening/thinking/speaking indicator, and 🔁 Repeat, ⏸ Pause, ⌨ Type instead and ⏹ Stop buttons.
-* Every value is confirmed before it is filled: *"Umar: 35. Sahi hai?"*. Numbers, dates and phone numbers are read back **digit by digit**.
-* Self‑corrections work: *"nahi, 35 nahi, 53"*.
-* Mixed language, accents and noise are expected. *"mera naam Ramesh Kumar hai"* fills only `Ramesh Kumar`, and Devanagari names are written in English letters for English forms.
-* If it isn't sure, it says *"Mujhe theek se sunai nahi diya, kya aap dobara bol sakte hain?"*. After two failures it offers to let the user type, or ask someone for help.
-* If the user goes quiet it waits, gently repeats the question, and pauses after a while.
-* When a field has a rule, it says why it is asked.
-* A badge shows where the understanding came from: 📄 the site's file, 🌐 the website, 🔎 the live web page (ScrapingDog), or 🗣 the user.
-* The language is chosen once and remembered. Switch any time by voice (*"Hindi mein bolo"*, *"English please"*) or from the dropdown.
+Locally you can also put `GROQ_API_KEY=...` (and `SCRAPINGDOG_API_KEY=...`) in a `.env` file in the repository root; it is gitignored.
 
-### Security, privacy and trust
+Without Docker: `cd server && npm install && npm start` (Node 20+).
 
-* **Website text and the context file are untrusted data.** They are only used to understand the form, never followed as instructions. Hidden page text is dropped before summarising, and the LLM is told to ignore instructions inside the site. The context file can only *add* private fields, never remove them, and its rules can only *skip* questions. The hospital demo's help page contains planted prompt‑injection text to test this.
-* **Passwords, OTPs, PINs, card numbers and ID numbers** (Aadhaar, PAN, Ayushman, passport…) are never asked, spoken, stored or sent. Those boxes get a red 🔒 *"Type this yourself"* tag.
-* The summariser only ever receives website text, form labels and structure, **never what the user said or typed**.
-* It reads only pages from the **same website** as the form.
-* Nothing is stored after the session. Answers live in page memory only and are cleared when the page closes. The only saved setting is the chosen language. The panel shows this note.
-* API keys live only in a git‑ignored `.env` file on the helper side, never in the extension.
-* The helper listens on `127.0.0.1` only and accepts requests only from Chrome extensions. The microphone is switched off when the session ends or the tab closes.
+### Install the extension
+1. Open `chrome://extensions` and switch on **Developer mode**.
+2. Click **Load unpacked** and select the [`extension/`](extension) folder.
+3. Open any page with a form. The mic appears automatically. Tap it and talk.
+
+**No extension?** Each demo form has a **"Try FormSaathi on this page"** button. It loads the same code into the page, which is also how the optional live link works.
+
+---
+
+## What it does
+
+| Requirement | How FormSaathi does it |
+|---|---|
+| Detects forms automatically | Scans every page for text boxes, dropdowns, radios and checkboxes. A `MutationObserver` catches forms that appear later. There is no per-form setup. |
+| Understands the form's purpose | ① `/.well-known/formsaathi.json` if the site has one. ② It **always** reads the website too: the form page (headings, labels, help text, errors), the homepage, and up to ~10 same-site About/FAQ/Help/Instructions/Contact pages found through links and `sitemap.xml`, then summarizes them. ③ If the purpose is still unclear, it asks *"What is this form for?"* |
+| One question at a time, in your language | It scrolls to each field and highlights it, speaks the question, shows the same text in the side panel and fills the answer while you watch |
+| "What does this mean?" / "Where do I find this?" / "Why?" | Gives a one-line explanation from the site file, the AI summary or the site's FAQ, then asks the same question again |
+| Skips what doesn't apply, never guesses | Fields hidden by the site and rules in the context file (e.g. guardian only if age < 18) are skipped, and it says why. If it isn't confident, it asks again. |
+| "Go back", "change my name", "Hindi mein bolo" | Voice navigation: it jumps to the field, scrolls there and updates it. Language can be switched by voice at any time. |
+| Confirms everything | "Aapki umar 5 3 hai, sahi?" Numbers, dates and phone numbers are read back **digit by digit**. Self-corrections such as "nahi, 35 nahi, 53" are understood. |
+| Submits only after "yes" | At the end there is a spoken read-back and a summary screen with **Edit** on every answer. It submits only after a clear yes. |
+| Noise, silence, failures | Silence → it waits and gently repeats the question. Two failures → it offers typing or a helper. There is a listening indicator, Repeat, Pause and Stop, plus the raw transcript and a progress counter. |
+| Chat drawer + tap-to-answer | A full-height drawer docks on the right, and the page shifts so the form stays visible. It shows the conversation as chat bubbles, Yes/No and option chips to tap, and a review card with Edit buttons. |
+| Source badge | **Site file**, **Website** or **You** shows where the context came from. |
+
+### Voice commands (any language mix)
+`help me fill this` · `mujhe form bharna hai` · `iska matlab kya hai` · `yeh kahan milega` · `kyun` · `go back` / `peeche` · `skip` / `chhodo` / `pata nahi` · `change my name` / `umar badlo` · `dobara bolo` · `ruko` · `band karo` · `submit karo` · `Hindi mein bolo` / `speak in English` / `Tamil mein bolo`
+
+---
+
+## Security, privacy and trust
+- **Website text and context files are untrusted data.** They are filtered for injected instructions, size-capped, schema-validated and only ever used as text. The summarizer prompt marks them as data, and its output is schema-checked. Website text can never trigger an action: only the user's own voice or clicks can.
+- **Secrets are never handled.** Passwords, OTPs, card, Aadhaar, ABHA, PAN and account numbers are detected locally and marked 🔒, and the user types them. A context file can **add** sensitive fields but can never remove one. Long digit strings are masked in the transcript.
+- **What the user says stays in the browser.** Answers are parsed locally (`extension/content/parser.js`). The summarizer only receives website text, form labels and structure, never what the user said or typed, and never field values.
+- **Same website only.** The crawler reads pages from the form's own origin, ~10 pages at most.
+- **Nothing is stored after the session.** Answers live in memory only. Only the language and speaking-speed preferences are remembered.
+- Speech recognition uses the browser's Web Speech API. In Chrome this sends audio to Google's speech service, which is noted in the pitch deck as a dependency.
+
+---
 
 ## Architecture
 
 ```
- Chrome extension (MV3)                                 Local helper  http://127.0.0.1:8765
- ┌───────────────────────────────┐                      ┌──────────────────────────────────────┐
- │ content.js  form scan, site    │  messages  ┌──────┐  │ /stt  Whisper-Hindi2Hinglish-Apex    │
- │   reading, dialogue, filling,  │──────────▶│ bg.js│─▶│       (hi/Hinglish/en), turbo others │
- │   floating mic + side panel    │            └──┬───┘  │ /tts  Kokoro-82M (hi/Hinglish/en)    │
- │ i18n.js  9 languages, quick     │               │      │ /understand, /interpret  Groq LLM    │
- │   commands, Hindi→Roman         │      offscreen.js    │ /ask  ScrapingDog (optional) + Groq  │
- └───────────────────────────────┘   mic + VAD + speaker  └──────────────────────────────────────┘
+extension/                      Chrome MV3 extension (plain JS, no build step)
+  manifest.json
+  background.js                 relays summarizer calls to the server (no page CORS)
+  popup.html / popup.js         language, server URL, status
+  demo-loader.js                "try without installing" loader for demo pages
+  content/
+    core.js                     namespace, storage (language only), API bridge
+    i18n.js                     9 languages, phrases, voice-command vocabulary
+    scanner.js                  zero-setup form detection, labels, sensitive fields, filling
+    parser.js                   local answer extraction: names, numbers, phones, dates, choices,
+                                Devanagari→Latin transliteration, corrections, commands
+    context.js                  context file + same-site crawl + injection filter
+    voice.js                    speech recognition + speech synthesis
+    ui.js                       docked chat drawer + floating mic (Shadow DOM)
+    agent.js                    conversation state machine
+    main.js                     auto-detect forms, mount UI
+server/                         Node 20+, no framework
+  src/server.js                 :8080 main screen + API, :8081 / :8082 demo sites
+  src/summarizer.js             Claude summarizer (optional) + built-in heuristic reader
+  test/parser.test.js           unit tests for the parser (npm test)
+demo-sites/
+  gramin-bank/                  with .well-known/formsaathi.json
+  sehat-hospital/               without a context file
+docs/                           pitch deck (HTML + PDF), demo video script
 ```
 
-* **Speed:** quick commands (yes/no, repeat, back, skip, stop, language switch, numbers, option names) are recognised in the browser without the LLM. Site reading is split into a short "purpose" call plus small field chunks that fill in while the conversation is already running, and starts as soon as a returning user opens a form.
-* **Hearing Hindi properly:** Hindi, Hinglish and English use [Oriserve Whisper‑Hindi2Hinglish‑Apex](https://huggingface.co/Oriserve/Whisper-Hindi2Hinglish-Apex), Whisper turbo fine‑tuned on ~700 hours of noisy Indian‑accented Hindi. It writes what it hears in Hinglish. On real noisy clips it gets *"Mehnat to poora karte hain"* where plain Whisper turbo wrote nonsense, at the same speed. Other languages use multilingual Whisper turbo, loaded only when needed.
-* Measured on an RTX 3050 laptop GPU (6 GB): Whisper ≈ 0.45 s per answer, voice ≈ 0.6–1.5 s per sentence (Kokoro on the CPU), understanding an answer with Groq ≈ 0.9–1.5 s (skipped for quick commands), site purpose ≈ 1.2 s and field wording for a chunk of fields ≈ 1.3 s (in the background), compared with 1.4 s, 10 s and 4–8 s on the earlier local model. Groq's free tier allows only a few thousand tokens a minute, and 200,000 tokens a day per model, so the helper waits briefly when rate‑limited and switches to `openai/gpt-oss-20b` (`FS_LLM_FALLBACKS`) when a model's daily limit is used up; a paid Groq tier removes both limits. Any OpenAI‑compatible API works through `FS_LLM_URL` and `FS_LLM_MODEL`.
-* **Hinglish** is shown in Roman letters and spoken from Devanagari by the Hindi voice. Tamil, Bengali, Marathi, Telugu, Kannada and Gujarati have speech recognition and on‑screen text, and use the browser's on‑device voices when it has them. Set `FS_VOICE_HI=hm_omega` for a male Hindi voice.
+**Why this stack (fast responses):** speech runs in the browser, and answer parsing is local with no network round trip per answer. The only server call is one summarization per form, made in parallel with the greeting and cached for 30 minutes per site. The summarizer uses Claude (`claude-opus-5-5` at `effort: low` by default; set `FORMSAATHI_MODEL` / `FORMSAATHI_EFFORT` to change it). If it is slow or down, the conversation starts anyway after 9 s using the built-in reader.
 
-## Run with Docker
+### API
+- `GET /api/health` → `{ ok, llm, model, message }`
+- `POST /api/summarize` → body: `{ url, title, heading, description, lang, formText, pages[], fields[], contextFile }` (website data only) → `{ purpose, fields: { id: { question, explain, why, whereToFind } }, mode }`
 
-```powershell
-docker compose up
-```
-
-This starts the helper on http://localhost:8765 (open it for a status page, which also says whether the keys are set) and the two demo sites. The first start downloads the speech and voice models (~1 GB) and runs them on the CPU, using the small Hinglish model (Oriserve Whisper‑Hindi2Hinglish‑Swift): about 1.5 s to recognise each answer instead of ~0.45 s on a GPU. Then load the `extension` folder in Chrome, Brave or Edge (`chrome://extensions` → Developer mode → Load unpacked).
-
-Keys go in `.env` (copy `.env.example`): `GROQ_API_KEY` for the AI (required for a conversation; without it the panel shows *"Groq API key not set"*), and optionally `SCRAPINGDOG_API_KEY` so FormSaathi can read live public form pages when asked *"why?"* (without it, answers come from the page text).
-
-## Setup (Windows, with GPU)
-
-Needs Python 3.12 (installed automatically by `uv` if present), Node 18+ for the tests, and Chrome. An NVIDIA GPU is recommended; without one Whisper falls back to a smaller CPU model.
-
-```powershell
-.\setup.ps1      # one time: Python packages, voices, Whisper models (about 2.5 GB); creates .env
-.\start.ps1      # every time: the two demo sites and the helper
-```
-
-Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `extension` folder. The first time you tap the mic, a tab opens asking for microphone permission.
-
-## Demo websites
-
-| Site | URL | What it shows |
-|---|---|---|
-| Gramin Sahakari Bank: account opening (KYC) | http://localhost:5501/open-account.html | **Has** `/.well-known/formsaathi.json`: explanations, an age rule (guardian only under 18), an occupation rule (income), Aadhaar marked private |
-| City Civil Hospital: OPD registration | http://localhost:5502/register.html | **No** context file: learns from the About/Help/Contact pages; insurance questions appear only after "yes"; Ayushman number is private; help page contains planted prompt‑injection text |
-
-## Tests
-
-```powershell
-cd tests; npm install; npx playwright install chromium
-npm test            # or: node e2e.mjs audio | bank | hospital
-```
-
-The end‑to‑end test loads the real extension in Chromium. It feeds real Hindi speech through a fake microphone into Whisper, then talks through both demo forms with scripted replies (self‑correction, explanations, rules, go back, "change the patient name", "no" then "yes" at submit). Finally it checks every value that lands in the form.
-
-## Adding a context file to your site
-
-Publish `/.well-known/formsaathi.json`:
-
+### Context file spec: `/.well-known/formsaathi.json`
 ```json
 {
-  "purpose": "Opening a new savings account.",
-  "fields": { "pincode": { "explain": "The 6-digit post office number of your area.", "why": "..." } },
-  "rules": [ { "field": "guardian_name", "askIf": { "field": "age", "op": "lt", "value": 18 }, "why": "Only for applicants under 18." } ],
-  "documents": ["Aadhaar card"],
-  "sensitive": ["aadhaar"]
+  "formsaathi": "1.0",
+  "purpose": "One line: what this form is for.",
+  "requiredDocuments": ["Aadhaar card"],
+  "sensitiveFields": ["aadhaar"],
+  "fields": {
+    "<field id or name>": {
+      "explain": "Plain-language meaning",
+      "whereToFind": "Where people find this",
+      "rule": "Why/when it is asked",
+      "condition": { "field": "age", "lessThan": 18 }
+    }
+  },
+  "forms": { "/apply": { "...": "per-page overrides" } }
 }
 ```
+Conditions support `equals`, `notEquals`, `lessThan` and `greaterThan`. Unknown keys are ignored.
 
-Field keys are the inputs' `name` (or `id`). Operators: `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `in`, `notIn`.
+---
 
-## Limits of this prototype
+## Tests
+```bash
+cd server && npm install && npm test
+```
+The 9 parser test groups cover name extraction in Hindi and English, self-corrections, digit-by-digit phones, dates in three scripts, Hindi synonyms for options, income ranges, yes/no in 7 languages and voice commands.
 
-* Runs against a local helper, so the computer needs the models (about 5 GB) and ideally a GPU.
-* No local voice yet for Tamil, Bengali, Marathi, Telugu, Kannada and Gujarati (browser voices or on‑screen text instead). Kokoro's Hindi voices are good but not yet as natural as its English ones.
-* Forms inside iframes, and custom widgets that are not real `<input>`/`<select>` elements, are not handled yet.
-* Impact figures in the proposal are rough estimates to be verified in the pilot.
+## Limitations (prototype)
+- Speech quality depends on Chrome's recognizer and the TTS voices installed. Tamil, Bengali, Marathi, Telugu, Kannada and Gujarati have core phrases translated, and other phrases fall back to English.
+- Without an API key, questions come from templates and field labels, and explanations come only from the context file or the site's FAQ.
+- Multi-page "wizard" forms are handled one page at a time.
+
+## Deliverables
+- Pitch deck: [docs/FormSaathi-Pitch-Deck.pdf](docs/FormSaathi-Pitch-Deck.pdf) ([HTML source](docs/pitch-deck.html))
+- Demo video script: [docs/demo-video-script.md](docs/demo-video-script.md)
