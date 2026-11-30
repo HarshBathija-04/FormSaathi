@@ -397,7 +397,8 @@
   const EMAIL_DEV = { "एट": "at", "ऐट": "at", "द": "the", "दी": "the", "रेट": "rate", "डॉट": "dot", "डोट": "dot", "प्वाइंट": "dot",
     "जीमेल": "gmail", "जी-मेल": "gmail", "याहू": "yahoo", "हॉटमेल": "hotmail", "हाटमेल": "hotmail", "आउटलुक": "outlook",
     "रेडिफमेल": "rediffmail", "रेडिफ़मेल": "rediffmail", "आईक्लाउड": "icloud", "कॉम": "com", "काम": "com", "इन": "in", "को": "co",
-    "ओआरजी": "org", "नेट": "net", "अंडरस्कोर": "underscore", "डैश": "dash", "हाइफ़न": "hyphen", "हाइफन": "hyphen", "प्लस": "plus" };
+    "ओआरजी": "org", "नेट": "net", "अंडरस्कोर": "underscore", "डैश": "dash", "हाइफ़न": "hyphen", "हाइफन": "hyphen", "प्लस": "plus",
+    "ईमेल": "email", "ई-मेल": "email", "आईडी": "id" };
   const W = (words) => new RegExp(`(?<![a-z0-9])(?:${words})(?![a-z0-9])`, "g");
   function spokenEmail(text) {
     let s = norm(text).replace(/[ऀ-ॿ]+(?:-[ऀ-ॿ]+)?/g, (w) => EMAIL_DEV[w] || usualName(translit(w).toLowerCase())).toLowerCase();
@@ -413,6 +414,8 @@
         .replace(/^(?:it'?s|it is|this is|my|mera|meri|mail|is)\s+/, "");
       s = before + s.slice(at);
     }
+    // "… dot com hai" / "… thank you": a closing word, not part of the address
+    s = s.replace(/\s+(?:hai|hain|h|he|ji|please|thanks|thank you|dhanyavaad|dhanyavad)$/, "");
     s = s.replace(/\s+/g, "");
     // "gmailcom" when the "dot" wasn't heard
     s = s.replace(/@(gmail|yahoo|hotmail|outlook|rediffmail|icloud)(com|in|co\.in)$/, "@$1.$2");

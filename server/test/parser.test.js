@@ -231,6 +231,11 @@ test("email: 'at the rate' and other ways people say an address", () => {
   assert.equal(E("पूजा एट द रेट जीमेल डॉट कॉम"), "pooja@gmail.com");
   assert.equal(E("pooja dot jain at the red gmail dot com"), "pooja.jain@gmail.com");
   assert.equal(E("bharat at gmail dot com"), "bharat@gmail.com");
+  // a closing "hai" / "thank you" and the Hindi word ईमेल are not part of the address
+  assert.equal(E("mera email ravi at gmail dot com hai"), "ravi@gmail.com");
+  assert.equal(E("ravi at gmail dot com thank you"), "ravi@gmail.com");
+  assert.equal(E("मेरा ईमेल रवि एट जीमेल डॉट कॉम है"), "ravi@gmail.com");
+  assert.equal(E("ravi dot h at gmail dot com"), "ravi.h@gmail.com");
   assert.equal(P.extract(F("email"), "Pooja at the rate").reason, "emailNoDomain");
 });
 

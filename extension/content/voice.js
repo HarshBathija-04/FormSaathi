@@ -117,7 +117,9 @@
           }
           if (parts.length) { // the follow-up listen ended with nothing new
             if (err && !["no-speech", "aborted"].includes(err)) return finish(result());
-            return setTimeout(startOne, 100); // quiet timer is still running and will end it
+            // words heard without a final result cleared the quiet timer: start it again, or only maxMs ends the answer
+            if (heard) { clearTimeout(quiet); quiet = setTimeout(() => finish(result()), pauseMs); }
+            return setTimeout(startOne, 100); // the quiet timer will end it
           }
           // speech was heard but no words came out of it: say so, don't treat it as silence
           if (heard && (!err || err === "no-speech" || err === "no-match")) return finish({ error: "unclear" });

@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node src/server.js",
     "zip-extension": "git -C .. archive --format=zip --prefix=FormSaathi-extension/ -o server/public/FormSaathi-extension.zip HEAD:extension",
-    "test": "node --test test/parser.test.js test/security.test.js test/scraper.test.js test/converse.test.js"
+    "test": "node --test test/parser.test.js test/security.test.js test/scraper.test.js test/converse.test.js test/voice.test.js"
   },
   "engines": {
     "node": ">=20"

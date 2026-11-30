@@ -400,7 +400,7 @@
       purpose: String(st.ctx.purpose || st.ctx.summary?.purpose || st.ctx.contextFile?.purpose || "").slice(0, 300),
       field: f && { id: f.id, label: labelOf(f), kind: f.kind, required: Boolean(f.required),
         options: (f.options || []).slice(0, 30).map((o) => short(o.label)), explain: i.explain, why: i.why, where: i.where },
-      pending: st.mode === "confirm" && st.pending ? String(st.pending.r.display ?? "") : "",
+      pending: st.mode === "confirm" && st.pending ? maskSecrets(String(st.pending.r.display ?? "")) : "",
       // question labels and whether each is answered: never the answers themselves
       fields: st.fields.filter((g) => visible(g) && (g.sensitive || conditionHolds(g))).slice(0, 60)
         .map((g) => ({ id: g.id, label: labelOf(g), kind: g.sensitive ? "secret" : g.kind, done: S.hasValue(g) })),
@@ -444,6 +444,7 @@
       case "answer":
         if (!inField || !ai.value) return fallback();
         if (g && g !== f && !g.sensitive && visible(g)) return answerElsewhere(g, ai.value);
+        if (g && g !== f) return fallback(); // meant for a secret or hidden question: never write it into this one
         if (st.mode === "confirm" && st.pending) { // "no no, it's Poonam"
           const r = P.extract(f, ai.value);
           if (!r.ok) return fail(r.reason, f, r);
@@ -847,7 +848,8 @@
     if (f.type === "checkbox") return f.el.checked && !f.el.defaultChecked;
     if (f.el.tagName === "SELECT") {
       const o = f.el.selectedOptions[0];
-      return Boolean(o) && !o.defaultSelected && o.value !== "" && !/^\s*(-+|select|choose|please|chun|चुन)/i.test(o.text);
+      // index 0 with no "selected" attribute is the browser's pick, not the person's
+      return Boolean(o) && f.el.selectedIndex > 0 && !o.defaultSelected && o.value !== "" && !/^\s*(-+|select|choose|please|chun|चुन)/i.test(o.text);
     }
     if (f.kind === "date") {
       const v = f.el.value, now = new Date();
