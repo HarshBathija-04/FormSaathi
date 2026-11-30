@@ -249,34 +249,21 @@ async function groqOutput(req) {
 }
 
 // ---- Claude ----
+// Same JSON schema as Groq: structured output guarantees the shape, so no schema library is needed.
 async function claudeOutput(req) {
-  const { z } = await import("zod");
-  const { zodOutputFormat } = await import("@anthropic-ai/sdk/helpers/zod");
-  const Schema = z.object({
-    purpose: z.string(),
-    fields: z.array(
-      z.object({
-        id: z.string(),
-        question: z.string(),
-        explain: z.string(),
-        why: z.string(),
-        where_to_find: z.string(),
-        example: z.string(),
-      })
-    ),
-  });
   const client = await getClient();
-  const response = await client.messages.parse({
+  const response = await client.messages.create({
     model: MODEL,
     max_tokens: 8000,
     system: SYSTEM,
-    output_config: { effort: EFFORT, format: zodOutputFormat(Schema) },
+    output_config: { effort: EFFORT, format: { type: "json_schema", schema: GROQ_SCHEMA } },
     messages: [{ role: "user", content: buildPrompt(req) }],
   });
-  if (response.stop_reason === "refusal" || !response.parsed_output) {
-    throw new Error(`summarizer returned no usable output (${response.stop_reason})`);
-  }
-  return response.parsed_output;
+  const text = response.content.find((b) => b.type === "text")?.text;
+  let out;
+  try { out = JSON.parse(text); } catch { throw new Error(`summarizer returned no usable output (${response.stop_reason})`); }
+  if (!out || typeof out.purpose !== "string" || !Array.isArray(out.fields)) throw new Error("summarizer output did not match the schema");
+  return out;
 }
 
 async function llmSummary(req) {

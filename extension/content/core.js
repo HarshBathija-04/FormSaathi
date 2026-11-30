@@ -19,18 +19,6 @@
         else localStorage.setItem("formsaathi." + key, String(value));
       } catch { /* preference is optional */ }
     },
-    async getLang() {
-      try {
-        if (isExtension) return (await chrome.storage.local.get("lang")).lang || null;
-        return localStorage.getItem("formsaathi.lang");
-      } catch { return null; }
-    },
-    async setLang(lang) {
-      try {
-        if (isExtension) await chrome.storage.local.set({ lang });
-        else localStorage.setItem("formsaathi.lang", lang);
-      } catch { /* preference is optional */ }
-    },
   };
 
   function apiBase() {

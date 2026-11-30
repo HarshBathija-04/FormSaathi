@@ -618,7 +618,7 @@
 
   async function switchLang(code, fromChooser = false) {
     st.lang = code;
-    await FS.store.setLang(code);
+    await FS.store.setPref("lang", code);
     ui.setLang(code);
     if (st.ctx.payload) {
       FS.context.resummarize(st.ctx.payload, code).then((s) => {
@@ -688,7 +688,7 @@
     ui.summary(null);
     ui.note("");
     if (!skipLangCheck) {
-      const saved = await FS.store.getLang();
+      const saved = await FS.store.getPref("lang");
       if (!saved) { st.mode = "askLang"; st.fails = 0; return prompt(langQuestion()); }
       st.lang = saved;
       ui.setLang(saved);

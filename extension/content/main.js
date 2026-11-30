@@ -16,7 +16,7 @@
   async function mountIfForm() {
     if (mounted || !looksLikeForm()) return;
     mounted = true;
-    const lang = (await FS.store.getLang()) || "hi";
+    const lang = (await FS.store.getPref("lang")) || "hi";
     FS.ui.mount(FS.agent.handlers, lang);
     FS.agent.state.lang = lang;
     const rate = await FS.store.getPref("rate");
