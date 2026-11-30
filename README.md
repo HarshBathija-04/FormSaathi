@@ -32,7 +32,7 @@ Locally you can also put `GROQ_API_KEY=...` (and `SCRAPINGDOG_API_KEY=...`) in a
 
 Without Docker: `cd server && npm install && npm start` (Node 20+).
 
-Docker builds package the extension automatically. To build the download ZIP locally, commit the extension changes and run `cd server && npm run zip-extension`.
+After changing `extension/`, commit it and run `cd server && npm run zip-extension` to rebuild the download ZIP (it packs the last commit). Commit the rebuilt ZIP to publish it with the website.
 
 ### Install the extension (about 2 minutes, desktop Chrome)
 1. [Download the extension ZIP](https://formsaathi-api.onrender.com/FormSaathi-extension.zip) (only the extension, ~100 KB) and unzip it. If you cloned the repo, use the [`extension/`](extension) folder instead.
