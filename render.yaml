@@ -16,10 +16,11 @@ services:
         sync: false
       - key: SCRAPINGDOG_API_KEY
         sync: false
+      # public addresses (Render's fromService "host" is the private-network name, which browsers can't reach)
       - key: BANK_URL
-        fromService: { type: web, name: formsaathi-bank, property: host }
+        value: https://formsaathi-bank.onrender.com
       - key: HOSPITAL_URL
-        fromService: { type: web, name: formsaathi-hospital, property: host }
+        value: https://formsaathi-hospital.onrender.com
 
   - type: web
     name: formsaathi-bank # demo 1: Gramin Bank (has /.well-known/formsaathi.json)
@@ -31,7 +32,7 @@ services:
       - key: SITE
         value: bank
       - key: PUBLIC_API_URL
-        fromService: { type: web, name: formsaathi-api, property: host }
+        value: https://formsaathi-api.onrender.com
 
   - type: web
     name: formsaathi-hospital # demo 2: Sehat Hospital (no context file)
@@ -43,4 +44,4 @@ services:
       - key: SITE
         value: hospital
       - key: PUBLIC_API_URL
-        fromService: { type: web, name: formsaathi-api, property: host }
+        value: https://formsaathi-api.onrender.com
