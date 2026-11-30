@@ -94,6 +94,10 @@ test("voice commands", () => {
 
 test("email", () => {
   assert.equal(P.extract(F("email"), "ramesh at gmail dot com").value, "ramesh@gmail.com");
+  // "at" / "dot" inside a word are letters, not @ / .
+  assert.equal(P.extract(F("email"), "bharat at gmail dot com").value, "bharat@gmail.com");
+  assert.equal(P.extract(F("email"), "fatima123 at the rate of gmail dot com").value, "fatima123@gmail.com");
+  assert.equal(P.checkValue(F("email"), "pratap.dotiwal@gmail.com"), null);
 });
 
 test("wrong answers say exactly what is wrong", () => {

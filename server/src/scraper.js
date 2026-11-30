@@ -10,6 +10,7 @@ const DYNAMIC = /^(1|true|yes)$/i.test(process.env.SCRAPINGDOG_DYNAMIC || ""); /
 const MAX_PAGES = 10;
 const PAGE_TIMEOUT_MS = 15000;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // per site; website content only
+const FAIL_TTL_MS = 10 * 60 * 1000; // a site that could not be read is tried again after this
 const cache = new Map();
 
 const OFF_TOPIC = /cookie|privacy|accessibility|transparency|freedom-of-information|log-?in|sign-?in|sign-?up|careers?|jobs|news|press|media|blog|search/i;
@@ -215,11 +216,17 @@ export async function scrapeSite(pageUrl, hints = {}) {
   const u = new URL(pageUrl);
   const key = u.origin + u.pathname;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return { ...hit.value, cached: true };
-  const value = await readSite(key, hints);
-  if (!value.pages.length && !value.contextFile) return null;
-  cache.set(key, { at: Date.now(), value });
+  if (hit && Date.now() - hit.at < (hit.failed ? FAIL_TTL_MS : CACHE_TTL_MS)) {
+    const value = await hit.value; // a read already running for this page is shared, not paid for twice
+    return value && { ...value, cached: true };
+  }
+  const pending = readSite(key, hints).then((v) => (v.pages.length || v.contextFile ? v : null)).catch(() => null);
+  cache.set(key, { at: Date.now(), value: pending });
   if (cache.size > 200) cache.delete(cache.keys().next().value); // oldest first; keeps memory bounded
+  const value = await pending;
+  // nothing readable: remember that for a while instead of paying again on every visit
+  cache.set(key, { at: Date.now(), value, failed: !value });
+  if (!value) return null;
   console.log(`[scraper] ${u.origin}: ${value.pages.length} pages, context file ${value.contextFile ? "yes" : "no"}, ~${value.credits} requests`);
   return value;
 }

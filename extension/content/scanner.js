@@ -76,7 +76,9 @@
       const n = [...f.elements].filter((e) => isFillable(e) && isVisible(e)).length;
       if (n > bestN) { best = f; bestN = n; }
     }
-    return best || document.body;
+    // apps that don't wrap their fields in a <form>: don't let a header search box win
+    const loose = [...document.querySelectorAll("input, select, textarea")].filter((e) => !e.form && isFillable(e) && isVisible(e)).length;
+    return loose > bestN ? document.body : best || document.body;
   }
 
   function isFillable(el) {
@@ -99,12 +101,13 @@
         const name = el.name || el.id;
         if (seenGroups.has(name)) continue;
         seenGroups.add(name);
-        const els = [...root.querySelectorAll(`input[type=radio][name="${CSS.escape(name)}"]`)];
+        // a radio with no name attribute (common in React apps) is a group of one
+        const els = el.name ? [...root.querySelectorAll(`input[type=radio][name="${CSS.escape(name)}"]`)] : [el];
         const fs = el.closest("fieldset");
         const legend = fs && fs.querySelector("legend");
         const container = fs || el.closest(".field, .form-group, div") || el.parentElement;
         const options = els.map((r) => ({ el: r, value: r.value, label: labelFor(r) }));
-        let label = legend ? textOf(legend) : el.getAttribute("aria-label") || "";
+        let label = legend ? textOf(legend) : el.getAttribute("aria-label") || (el.name ? "" : labelFor(el));
         if (!label) {
           const t = textOf(container);
           label = options.reduce((acc, o) => acc.replace(o.label, ""), t).trim() || name;
@@ -133,9 +136,12 @@
   }
 
   function findSubmit(root) {
-    const scope = root.tagName === "FORM" ? root : document;
-    return scope.querySelector("button[type=submit], input[type=submit]") ||
-      [...scope.querySelectorAll("button")].find((b) => /submit|register|apply|continue|send|save|जमा/i.test(b.textContent)) || null;
+    const isForm = root.tagName === "FORM";
+    // on the whole page, a button inside some other form (e.g. search "Go") would submit that form instead
+    const ok = (b) => isForm ? b.form === root : !b.form;
+    const scope = isForm ? root : document;
+    return [...scope.querySelectorAll("button[type=submit], input[type=submit]")].find(ok) ||
+      [...scope.querySelectorAll("button")].find((b) => ok(b) && /submit|register|apply|continue|send|save|जमा/i.test(b.textContent)) || null;
   }
 
   // ---- filling (fires the same events a typing user would, works with React/Vue too) ----

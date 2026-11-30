@@ -425,7 +425,9 @@
       return { ok: true, value, display, speak: `${spellDigits(d.d)}, ${MONTH_EN[d.m - 1]}, ${spellDigits(d.y)}`, digits: true };
     }
     if (kind === "email") {
-      const e = norm(text).replace(/\s*(at the rate|at the rate of|at)\s*/g, "@").replace(/\s*(dot|डॉट)\s*/g, ".").replace(/\s+/g, "");
+      // whole words only: "bharat at gmail" must not turn the "at" inside "bharat" into "@"
+      const e = norm(text).replace(/\s*(?<![a-z0-9])(at the rate of|at the rate|at)(?![a-z0-9])\s*/g, "@")
+        .replace(/\s*(?:(?<![a-z0-9])dot(?![a-z0-9])|डॉट)\s*/g, ".").replace(/\s+/g, "");
       const m = e.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/);
       if (m) return { ok: true, value: m[0], display: m[0], speak: m[0].split("").join(" ") };
       if (e.length > 2 && !e.includes("@")) return { ok: false, reason: "emailNoAt", got: e.slice(0, 60) };
