@@ -34,3 +34,4 @@ footer { color: var(--muted); font-size: 14px; padding: 24px 0; border-top: 1px 
 .trybar .wrap { display: flex; gap: 12px; align-items: center; padding: 8px 20px; flex-wrap: wrap; }
 .trybar button { background: var(--accent); color: #1f2937; border: 0; border-radius: 6px; padding: 6px 12px; font-weight: 700; cursor: pointer; }
 @media (max-width: 700px) { form .row { grid-template-columns: 1fr; } }
+.fsmark { width: 20px; height: 20px; margin-right: 6px; vertical-align: -5px; }

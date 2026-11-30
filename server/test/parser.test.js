@@ -58,6 +58,10 @@ test("choice: synonyms in Hindi/Hinglish, ambiguity is rejected", () => {
   assert.equal(P.extract(income, "teen lakh").value, "1to5");
   const income4 = F("choice", { options: [{ value: "lt1", label: "Below ₹1 lakh" }, { value: "1to5", label: "₹1 lakh – ₹5 lakh" }, { value: "5to10", label: "₹5 lakh – ₹10 lakh" }, { value: "gt10", label: "Above ₹10 lakh" }] });
   assert.equal(P.extract(income4, "saal ka 3 lakh").value, "1to5");
+  const plus = (n) => { const d = new Date(Date.now() + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  assert.equal(P.extract(F("date", { type: "date" }), "kal").value, plus(1));
+  assert.equal(P.extract(F("date", { type: "date" }), "parson aana hai").value, plus(2));
+  assert.equal(P.extract(F("date", { type: "date" }), "कल").value, plus(1));
   assert.equal(P.extract(income4, "ek lakh se kam").value, "lt1"); // "less than 1 lakh" is not the 1–5 lakh band
   assert.equal(P.extract(income4, "das lakh se zyada").value, "gt10");
   assert.equal(P.extract(income4, "zero balance wala").ok, false);

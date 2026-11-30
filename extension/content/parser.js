@@ -123,7 +123,9 @@
     let t = wordsToNumbers(text).replace(/(\d+)(st|nd|rd|th)\b/g, "$1");
     const today = new Date();
     if (/\b(today|aaj)\b|आज/.test(t)) return mk(today.getDate(), today.getMonth() + 1, today.getFullYear());
-    if (/\btomorrow\b/.test(t)) { const d = new Date(Date.now() + 864e5); return mk(d.getDate(), d.getMonth() + 1, d.getFullYear()); }
+    // "kal" is also "yesterday" in Hindi, but a date asked for on a form ("visit date") means the coming one
+    const ahead = /\b(day after tomorrow|parso|parson|parsoon)\b|परसों/.test(t) ? 2 : /\b(tomorrow|kal)\b|(^|\s)कल(\s|$)/.test(t) ? 1 : 0;
+    if (ahead) { const d = new Date(Date.now() + ahead * 864e5); return mk(d.getDate(), d.getMonth() + 1, d.getFullYear()); }
     let month = null;
     for (let i = 0; i < 12; i++) {
       for (const m of MONTHS[i]) {

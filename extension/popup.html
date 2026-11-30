@@ -3,10 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>FormSaathi</title>
+<link rel="icon" href="icons/32.png">
 <style>
   body { width: 320px; margin: 0; font: 15px/1.45 system-ui, "Segoe UI", sans-serif; color: #111827; }
-  header { background: #1e3a8a; color: #fff; padding: 12px 14px; font-weight: 800; font-size: 18px; }
-  header span { color: #ffb366; }
+  header { background: #1A1A1A; color: #FFFFEB; padding: 12px 14px; font: 500 21px/1 Georgia, "Times New Roman", serif; display: flex; align-items: center; gap: 10px; }
+  header img { width: 28px; height: 28px; }
+  header b { font-weight: 500; }
+  header span { color: #FF6C4C; }
   main { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
   label { font-weight: 600; font-size: 13px; color: #374151; display: block; margin-bottom: 4px; }
   select, input { width: 100%; box-sizing: border-box; font: inherit; padding: 7px 8px; border: 1px solid #d1d5db; border-radius: 8px; }
@@ -17,7 +20,7 @@
 </style>
 </head>
 <body>
-<header>Form<span>Saathi</span></header>
+<header><img src="icons/48.png" alt=""><b>Form<span>Saathi</span></b></header>
 <main>
   <div><label for="lang">Language / भाषा</label><select id="lang"></select></div>
   <p class="tip">Open any page with a form and tap the big orange mic. Say “Help me fill this” or “Mujhe form bharna hai”.</p>
