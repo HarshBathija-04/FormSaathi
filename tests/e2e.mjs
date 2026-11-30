@@ -16,8 +16,10 @@ let failures = 0;
 
 async function launch(extraArgs = []) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'formsaathi-e2e-'));
+  // FS_BROWSER=path\to\brave.exe runs the same tests in Brave (or any Chromium browser).
+  const browser = process.env.FS_BROWSER ? { executablePath: process.env.FS_BROWSER } : { channel: 'chromium' };
   const ctx = await chromium.launchPersistentContext(dir, {
-    channel: 'chromium', headless: true, viewport: { width: 1280, height: 860 },
+    ...browser, headless: true, viewport: { width: 1280, height: 860 },
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--use-fake-ui-for-media-stream',
       '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', ...extraArgs],
   });

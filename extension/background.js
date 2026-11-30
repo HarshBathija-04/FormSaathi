@@ -26,11 +26,24 @@ async function post(path, body, timeoutMs) {
 }
 
 // Automated tests put scripted replies here; chrome.storage.session is not readable by web pages or content scripts.
-async function testReply(kind) {
+// Live mode (real-site tests): each listen publishes what was last said as fsAsk and waits for the test to answer in fsReply.
+let lastSaid = '';
+let askN = 0;
+async function testReply(kind, text) {
   const { fsTest } = await chrome.storage.session.get('fsTest');
   if (!fsTest) return null;
-  if (kind === 'speak') return { spoken: true, test: true };
+  if (kind === 'speak') { lastSaid = text; return { spoken: true, test: true }; }
   if (fsTest.passthrough) return null; // real microphone (a fake audio file in tests)
+  if (fsTest.live) {
+    const n = ++askN;
+    await chrome.storage.session.set({ fsAsk: { n, said: lastSaid } });
+    for (let i = 0; i < 600; i++) {
+      const { fsReply } = await chrome.storage.session.get('fsReply');
+      if (fsReply?.n === n) return fsReply.text == null ? { silence: true } : { text: fsReply.text, confidence: 0.95, noSpeech: 0, test: true };
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return { silence: true };
+  }
   const next = fsTest.replies.shift();
   await chrome.storage.session.set({ fsTest });
   return next == null ? { silence: true } : { text: next, confidence: 0.95, noSpeech: 0, test: true };
@@ -56,7 +69,7 @@ const handlers = {
     const { fsTest } = await chrome.storage.session.get('fsTest');
     return fsTest && r ? { ...r, test: true } : r;
   },
-  speak: async (m) => (await testReply('speak')) ?? toOffscreen({ type: 'speak', text: m.text, lang: m.lang }),
+  speak: async (m) => (await testReply('speak', m.text)) ??toOffscreen({ type: 'speak', text: m.text, lang: m.lang }),
   hush: async () => {
     const open = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
     return open.length ? chrome.runtime.sendMessage({ type: 'hush', target: 'offscreen' }) : true;

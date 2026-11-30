@@ -3,36 +3,40 @@
 <head>
 <meta charset="utf-8">
 <title>FormSaathi pitch deck</title>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@500;600&family=Figtree:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
   @page { size: 1280px 720px; margin: 0; }
-  :root { --ink: #14213d; --muted: #475569; --brand: #0b5394; --accent: #b45309; --line: #dbe3ee; --soft: #f1f6fb; }
+  /* Theme: Wispr Flow paper + serif, Scaler blue + navy, ScrapingDog green. */
+  :root { --ink: #1a1a1a; --muted: #5c5c57; --brand: #011a53; --blue: #004ce5; --accent: #ff6c4c; --green: #1f6b51; --lav: #f0d7ff; --line: #e4e4d0; --soft: #ffffeb; }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 22px/1.45 "Segoe UI", "Nirmala UI", system-ui, sans-serif; color: var(--ink); background: #fff; }
+  body { margin: 0; font: 22px/1.45 Figtree, "Segoe UI", "Nirmala UI", system-ui, sans-serif; color: var(--ink); background: #fff; }
+  section::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: linear-gradient(90deg, var(--blue) 0 34%, var(--lav) 34% 67%, #3ea380 67%); }
+  section:first-child { background: var(--brand); color: #fff; } section:first-child h1 { color: #fff; } section:first-child .lead, section:first-child .foot { color: #d8dcf0; } section:first-child .kicker { color: var(--lav); } section:first-child .quote { color: #fff; }
   section { width: 1280px; height: 720px; padding: 56px 72px; page-break-after: always; position: relative; overflow: hidden; }
   section:last-child { page-break-after: auto; }
-  h1 { font-size: 62px; line-height: 1.05; margin: 0 0 18px; color: var(--brand); letter-spacing: -1px; }
-  h2 { font-size: 38px; line-height: 1.15; margin: 0 0 24px; color: var(--brand); }
+  h1 { font-family: "EB Garamond", Georgia, serif; font-weight: 500; font-size: 74px; line-height: 1.02; margin: 0 0 18px; color: var(--brand); letter-spacing: -1px; }
+  h2 { font-family: "EB Garamond", Georgia, serif; font-weight: 500; font-size: 44px; line-height: 1.1; margin: 0 0 24px; color: var(--brand); }
   h3 { font-size: 24px; margin: 0 0 8px; color: var(--ink); }
   p { margin: 0 0 14px; }
   ul { margin: 0; padding-left: 26px; }
   li { margin: 0 0 10px; }
-  .kicker { font-size: 18px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); margin-bottom: 14px; }
+  .kicker { font-size: 18px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--blue); margin-bottom: 14px; }
   .lead { font-size: 27px; color: var(--muted); max-width: 1000px; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
   .cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
-  .card { background: var(--soft); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; font-size: 20px; }
-  .num { font-size: 40px; font-weight: 800; color: var(--brand); line-height: 1.05; margin-bottom: 8px; }
+  .card { background: var(--soft); border: 1px solid var(--line); border-top: 4px solid var(--blue); border-radius: 0; padding: 20px 22px; font-size: 20px; }
+  .num { font-size: 40px; font-weight: 800; color: var(--blue); line-height: 1.05; margin-bottom: 8px; }
   table { width: 100%; border-collapse: collapse; font-size: 18px; }
   th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
-  th { color: var(--brand); font-size: 16px; text-transform: uppercase; letter-spacing: 1px; }
+  th { color: var(--green); font-size: 16px; text-transform: uppercase; letter-spacing: 1px; }
   .foot { position: absolute; left: 72px; right: 72px; bottom: 26px; font-size: 15px; color: var(--muted); display: flex; justify-content: space-between; }
-  .quote { font-size: 28px; font-weight: 600; color: var(--ink); border-left: 6px solid var(--accent); padding-left: 20px; margin: 26px 0 0; }
+  .quote { font-size: 28px; font-weight: 600; color: var(--ink); border-left: 6px solid var(--lav); padding-left: 20px; margin: 26px 0 0; }
   .flow { display: flex; gap: 14px; align-items: stretch; margin-top: 10px; }
   .flow .card { flex: 1; font-size: 18px; }
   .arrow { align-self: center; font-size: 30px; color: var(--accent); }
   code { font-size: 0.9em; }
   .tight { font-size: 18px; padding-top: 44px; }
-  .tight h2 { font-size: 33px; margin-bottom: 16px; }
+  .tight h2 { font-size: 38px; margin-bottom: 16px; }
   .tight table { font-size: 15.5px; }
   .tight th, .tight td { padding: 7px 10px; }
   .tight .flow .card { font-size: 16px; padding: 16px; }
@@ -42,7 +46,7 @@
 <body>
 
 <section>
-  <div class="kicker">Scalar × Whisper hackathon · working prototype</div>
+  <div class="kicker">Scaler × Wispr Flow hackathon · working prototype</div>
   <h1>FormSaathi<br>Fill any online form just by talking</h1>
   <p class="lead">A browser extension that sits on any website, asks the form's questions one at a time in Hindi, Hinglish,
     English or six more Indian languages, explains what each question means, and fills the form as the person answers.
@@ -101,8 +105,8 @@
     <div class="card"><h3>Voice</h3>Kokoro-82M speaks Hindi and English naturally, about 0.6–1 s per sentence on the CPU.</div>
   </div>
   <div class="cols" style="margin-top:28px">
-    <p><b>Knowing what the form is for:</b> the site's optional <code>/.well-known/formsaathi.json</code> context file; otherwise the form page, homepage, sitemap and up to 10 same-site pages, summarised by the local model. If the purpose is still unclear, FormSaathi asks the person.</p>
-    <p><b>Why a field is asked:</b> rules such as "guardian only if under 18" are applied automatically and explained when asked. A badge shows where each explanation came from: the site's file, the website, the live web page, or the user.</p>
+    <p><b>Knowing what the form is for:</b> the site's optional <code>/.well-known/formsaathi.json</code> context file; otherwise ScrapingDog reads the whole form page (help text, rules, options) and the extension adds the homepage, sitemap and up to 10 same-site pages, summarised by the LLM. If the purpose is still unclear, FormSaathi asks the person.</p>
+    <p><b>Why a field is asked:</b> rules such as "guardian only if under 18" are applied automatically and explained when asked. When the person asks about a field, ScrapingDog re-reads the page and searches the web for that field, and a green "Web" badge shows the answer came from there.</p>
   </div>
 </section>
 
