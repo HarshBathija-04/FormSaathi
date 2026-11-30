@@ -30,6 +30,8 @@ def main(cpu):
     if not (M / "whisper-hinglish-apex" / "model.bin").exists():
         print("downloading Hinglish Whisper (0.8 GB)", flush=True)
         download_model("abhayhadez/anchor-hinglish-apex-ct2", output_dir=str(M / "whisper-hinglish-apex"))
+    if not (M / "whisper-hinglish-swift" / "model.bin").exists():  # small CPU version (76 MB)
+        download_model("MSpider3/whisper-hindi2hinglish-swift-ct2", output_dir=str(M / "whisper-hinglish-swift"))
     print("downloading multilingual Whisper", flush=True)
     download_model("small" if cpu else "large-v3-turbo", cache_dir=str(M / "whisper"))
     print("models ready", flush=True)

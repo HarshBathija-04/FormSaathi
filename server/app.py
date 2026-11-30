@@ -81,6 +81,7 @@ app.add_middleware(  # only the extension may call this server
 # Oriserve Whisper-Hindi2Hinglish-Apex: Whisper turbo fine-tuned on ~700 h of noisy Indian-accented Hindi.
 # It writes what it hears in Hinglish (Roman letters) and is far more accurate on real Hindi speech.
 APEX = MODELS / "whisper-hinglish-apex"
+SWIFT = MODELS / "whisper-hinglish-swift"  # its whisper-base sibling: ~0.75 s instead of ~8 s per reply without a GPU
 APEX_LANGS = {"hi", "hinglish", "en"}
 _whisper = {}
 _whisper_device = "none"
@@ -88,11 +89,12 @@ _whisper_device = "none"
 
 def _load_whisper(name, device, compute_type):
     from faster_whisper import WhisperModel
+    kw = dict(device=device, compute_type=compute_type, download_root=str(MODELS / "whisper"),
+              cpu_threads=os.cpu_count() or 4 if device == "cpu" else 0)
     try:  # use the local copy without asking the internet (works offline)
-        return WhisperModel(name, device=device, compute_type=compute_type,
-                            download_root=str(MODELS / "whisper"), local_files_only=True)
+        return WhisperModel(name, local_files_only=True, **kw)
     except Exception:
-        return WhisperModel(name, device=device, compute_type=compute_type, download_root=str(MODELS / "whisper"))
+        return WhisperModel(name, **kw)
 
 
 def whisper(lang):
@@ -105,9 +107,10 @@ def whisper(lang):
             m = _load_whisper(name, "cuda", "int8_float16")
             m.transcribe(np.zeros(16000, np.float32), language="en")  # fails fast if cuDNN is missing
             _whisper_device = "cuda"
-        except Exception as e:  # no usable GPU: CPU (a smaller multilingual model, Apex as is)
+        except Exception as e:  # no usable GPU: smaller models on the CPU
             print("Whisper on GPU unavailable, using CPU:", e)
-            m = _load_whisper(name if apex else os.environ.get("FS_WHISPER_CPU", "small"), "cpu", "int8")
+            cpu_name = (str(SWIFT) if (SWIFT / "model.bin").exists() else name) if apex else os.environ.get("FS_WHISPER_CPU", "small")
+            m = _load_whisper(cpu_name, "cpu", "int8")
             _whisper_device = "cpu"
         _whisper[name] = m
     return _whisper[name], apex

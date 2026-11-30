@@ -70,7 +70,7 @@ Pitch deck: [docs/FormSaathi-pitch-deck.pdf](docs/FormSaathi-pitch-deck.pdf)
 docker compose up
 ```
 
-This starts the helper on http://localhost:8765 (open it for a status page), the two demo sites, and Ollama. The first start downloads the models (~1 GB speech and voice, ~3.3 GB LLM) and runs everything on the CPU, so answers are slower than with a GPU. Then load the `extension` folder in Chrome, Brave or Edge (`chrome://extensions` → Developer mode → Load unpacked).
+This starts the helper on http://localhost:8765 (open it for a status page), the two demo sites, and Ollama. The first start downloads the models (~1 GB speech and voice, ~3.3 GB LLM) and runs everything on the CPU, using the small Hinglish model (Oriserve Whisper‑Hindi2Hinglish‑Swift): about 1.5 s to recognise each answer instead of ~0.45 s on a GPU, and slower LLM replies. Then load the `extension` folder in Chrome, Brave or Edge (`chrome://extensions` → Developer mode → Load unpacked).
 
 Optional: copy `.env.example` to `.env` and set `SCRAPINGDOG_API_KEY` so FormSaathi can read live public form pages when asked *"why?"*. Without it, a status line says the key is not set and answers come from the page text.
 
