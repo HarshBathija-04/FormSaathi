@@ -186,19 +186,36 @@ async def llm_json(system: str, user: str, schema: dict, timeout: float = 60):
         raise HTTPException(503, "GROQ_API_KEY not set")
     body = {
         "model": LLM, "temperature": 0, "reasoning_effort": "low", "include_reasoning": False,
-        "response_format": {"type": "json_schema", "json_schema": {"name": "result", "schema": schema}},
+        "response_format": {"type": "json_schema", "json_schema": {"name": "result", "schema": _strict(schema), "strict": True}},
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
     }
     async with httpx.AsyncClient(timeout=timeout) as c:
-        for attempt in range(3):
+        for attempt in range(4):
             r = await c.post(LLM_URL, headers={"authorization": f"Bearer {GROQ_KEY}"}, json=body)
-            if r.status_code != 429 or attempt == 2:
+            if r.status_code != 429 or attempt == 3:
                 break
             # rate limit (the free tier allows a few thousand tokens a minute): wait as told, briefly
-            await asyncio.sleep(min(float(r.headers.get("retry-after") or 2), 8))
+            wait = min(float(r.headers.get("retry-after") or 3), 20)
+            print(f"Groq rate limit, waiting {wait:.0f} s", flush=True)
+            await asyncio.sleep(wait)
     if r.status_code != 200:
+        print(f"Groq error {r.status_code}: {r.text[:200]}", flush=True)  # never contains the user's words
         raise HTTPException(502, f"LLM error {r.status_code}: {r.text[:200]}")
-    return json.loads(r.json()["choices"][0]["message"]["content"])
+    out = json.loads(r.json()["choices"][0]["message"]["content"])
+    # models sometimes wrap the answer in the schema's own shape: {"type": "object", "properties": {...answer...}}
+    if isinstance(out.get("properties"), dict) and out.get("type") == "object":
+        out = out["properties"]
+    return out
+
+
+def _strict(schema):
+    """Strict structured output needs additionalProperties: false on every object."""
+    if isinstance(schema, dict):
+        s = {k: _strict(v) for k, v in schema.items()}
+        if s.get("type") == "object":
+            s["additionalProperties"] = False
+        return s
+    return [_strict(v) for v in schema] if isinstance(schema, list) else schema
 
 
 def _clip(s, n):
@@ -256,7 +273,7 @@ async def understand(body: UnderstandIn):
     )
     ctx = json.dumps(body.contextFile, ensure_ascii=False)[:5000] if body.contextFile else "none"
     site_txt = "\n\n".join(f"[page: {_clip(p.title, 120)} | {_clip(p.url, 200)}]\n{_clip(p.text, 2200)}"
-                           for p in body.pages)[:10000]
+                           for p in body.pages)[:6000]  # Groq free tier: 8k tokens a minute
     key = hashlib.sha256(f"{body.part}|{lang_name}|{fields_txt}|{ctx}|{site_txt}".encode()).hexdigest()
     hit = _understand_cache.get(key)
     if hit and time.time() - hit[0] < 1800:
@@ -336,7 +353,7 @@ async def scrape(url):
                         params={"api_key": SCRAPINGDOG_KEY, "url": url, "dynamic": "false"})
     if r.status_code != 200:
         raise RuntimeError(f"ScrapingDog returned {r.status_code}")
-    text = _html_text(r.text)[:8000]
+    text = _html_text(r.text)[:6000]
     _scrape_cache[url] = (time.time(), text)
     return text
 
@@ -365,7 +382,7 @@ async def ask(body: AskIn):
         except Exception as e:
             print("ScrapingDog failed, using the page text:", type(e).__name__, str(e)[:120])
     if not site:
-        site = "\n\n".join(f"[page: {_clip(p.title, 120)}]\n{_clip(p.text, 2200)}" for p in body.pages)[:8000]
+        site = "\n\n".join(f"[page: {_clip(p.title, 120)}]\n{_clip(p.text, 2200)}" for p in body.pages)[:6000]
     f = body.field
     field_txt = f"label={_clip(f.label, 200)!r}, type={f.kind}" + (f", help={_clip(f.help, 200)!r}" if f.help else "") if f else "none"
     system = (

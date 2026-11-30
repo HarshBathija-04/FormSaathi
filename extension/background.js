@@ -46,8 +46,8 @@ async function release() {
 const handlers = {
   health: async () => (await fetch(SERVER + '/health', { signal: AbortSignal.timeout(3000) })).json(),
   understand: (m) => post('/understand', m.body, 180000),
-  interpret: (m) => post('/interpret', m.body, 30000),
-  ask: (m) => post('/ask', m.body, 60000),
+  interpret: (m) => post('/interpret', m.body, 75000), // includes waiting out a Groq rate limit
+  ask: (m) => post('/ask', m.body, 90000),
   listen: async (m, sender) => {
     sessionTab = sender.tab?.id ?? sessionTab;
     const scripted = await testReply('listen');
