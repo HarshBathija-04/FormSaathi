@@ -247,6 +247,36 @@
   .closelogo { position: absolute; right: 72px; bottom: 92px; background: #fff; border-radius: 12px; padding: 14px 20px; }
   .closelogo img { height: 58px; width: auto; display: block; }
   .dark .flogo img { background: #fff; border-radius: 4px; padding: 2px 3px; height: 21px; }
+
+  /* chat transcripts */
+  .chats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .chatcol { border: 1px solid var(--line); border-radius: 12px; padding: 12px 12px 6px; background: #fff; }
+  .chatcol h3 { font-size: 15px; margin: 0 2px 2px; }
+  .chatcol .sub { font-size: 12.5px; color: var(--muted); margin: 0 2px 10px; }
+  .bub { font-size: 13.5px; line-height: 1.35; padding: 6px 10px; border-radius: 12px; margin-bottom: 5px; max-width: 92%; width: fit-content; }
+  .bub .w { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 1px; opacity: .8; }
+  .bub.fs { background: var(--panel); border-top-left-radius: 3px; }
+  .bub.fs .w { color: var(--accent); opacity: 1; }
+  .bub.me { background: var(--navy); color: #fff; margin-left: auto; border-top-right-radius: 3px; }
+  .bub.info { background: var(--accent-soft); border: 1px solid #f1cfc7; border-top-left-radius: 3px; }
+  .bub.info .w { color: var(--accent); opacity: 1; }
+  .bub.warn { background: var(--bad-soft); border: 1px solid #e7c2c2; color: #6e1b1b; border-top-left-radius: 3px; }
+  .bub.warn .w { color: var(--bad); opacity: 1; }
+  .bub.warn strong { color: var(--bad); display: block; }
+  .checks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 12px; }
+  .checks div { background: var(--panel); border-radius: 8px; padding: 7px 9px; font-size: 12.5px; line-height: 1.3; }
+  .checks b { display: block; font-size: 12.5px; }
+  /* languages */
+  .langs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .lang { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; background: #fff; }
+  .lang .h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .lang .n { font-size: 17px; font-weight: 700; color: var(--navy); font-family: Inter, "Nirmala UI", "Segoe UI", sans-serif; }
+  .lang .n small { font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 6px; }
+  .lang .t { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+  .lang .t.full { background: var(--good-soft); color: var(--good); }
+  .lang .t.core { background: var(--accent-soft); color: #8f2e1f; }
+  .lang p { font-size: 13.5px; line-height: 1.4; margin-top: 4px; color: var(--ink); font-family: Inter, "Nirmala UI", "Segoe UI", sans-serif; }
+  .lang.sel { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 </style>
 </head>
 <body>
@@ -277,11 +307,11 @@
   <div class="exec">
     <button data-go="3"><div class="k"><small>1 &middot; The problem</small>The keyboard is the barrier</div>
       <p>Online forms demand reading, typing and English. Millions of Indians who are already online cannot complete them alone, so they pay agents, share OTPs with strangers or give up on services they are entitled to.</p><span class="go">&rsaquo;</span></button>
-    <button data-go="5"><div class="k"><small>2 &middot; Our users</small>Online, but not confident</div>
+    <button data-go="7"><div class="k"><small>2 &middot; Our users</small>Online, but not confident</div>
       <p>First-time, rural, elderly and low-literacy users and non-English speakers, and the staff who help them. India has about 886 million internet users; even 1% of them is close to 9 million people.</p><span class="go">&rsaquo;</span></button>
-    <button data-go="7"><div class="k"><small>3 &middot; What it depends on</small>Nothing it cannot replace</div>
+    <button data-go="9"><div class="k"><small>3 &middot; What it depends on</small>Nothing it cannot replace</div>
       <p>Browser speech recognition and voices, an optional AI model (Groq or Claude) and an optional website reader. The voice flow itself needs no paid service, and every dependency has a working fallback.</p><span class="go">&rsaquo;</span></button>
-    <button data-go="10"><div class="k"><small>4 &middot; Launch plan</small>Go where help is already given</div>
+    <button data-go="12"><div class="k"><small>4 &middot; Launch plan</small>Go where help is already given</div>
       <p>Pilot at Common Service Centres, rural bank correspondents and hospital help desks; then a free Chrome Web Store release in Hindi and English, Hindi video guides on YouTube and WhatsApp, and an open standard for websites.</p><span class="go">&rsaquo;</span></button>
   </div>
   <div class="foot"><span class="flogo"><img src="logos/formsaathi-mark.png" alt=""><span><b>FormSaathi</b> &middot; At a glance</span></span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
@@ -356,6 +386,83 @@
   <div class="legend"><span><i></i>Step</span><span><i class="d"></i>Decision</span><span><i class="ok"></i>Result</span><span class="noprint">Select a step to see the real dialogue.</span></div>
   <div class="dlg" id="dlg" style="margin-top:10px"></div>
   <div class="foot"><span class="flogo"><img src="logos/formsaathi-mark.png" alt=""><span><b>FormSaathi</b> &middot; How voice solves it</span></span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
+</section>
+
+<section class="slide" data-title="1 · Two-way conversation">
+  <div class="top"></div>
+  <div class="sec">1 &middot; A two-way conversation</div>
+  <h2 style="margin-bottom:16px">The user can ask questions too, and wrong answers are caught</h2>
+  <div class="chats">
+    <div class="chatcol">
+      <h3>User asks what a field means</h3><p class="sub">Answer from the site file or the website</p>
+      <div class="bub fs"><span class="w">FormSaathi</span>Aapke pita ka naam kya hai?</div>
+      <div class="bub me"><span class="w">User</span>Iska matlab kya hai?</div>
+      <div class="bub info"><span class="w">FormSaathi explains</span>Aapke pita ka naam, ya agar aap shaadi shuda hain to husband/wife ka naam.</div>
+      <div class="bub fs"><span class="w">FormSaathi</span>Ab, kripya pita ya pati/patni ka naam bataiye.</div>
+      <div class="bub me"><span class="w">User</span>Suresh Kumar.</div>
+    </div>
+    <div class="chatcol">
+      <h3>User asks where and why</h3><p class="sub">Then returns to the same question</p>
+      <div class="bub me"><span class="w">User</span>Yeh kahan milega?</div>
+      <div class="bub info"><span class="w">FormSaathi explains</span>Yeh yahan milega: Aadhaar card.</div>
+      <div class="bub me"><span class="w">User</span>Mobile number kyun chahiye?</div>
+      <div class="bub info"><span class="w">FormSaathi explains</span>Mobile number se aapse sampark kiya jaata hai, aur is form ke OTP aur updates bheje jaate hain.</div>
+      <div class="bub me"><span class="w">User</span>Kya yeh zaroori hai?</div>
+      <div class="bub info"><span class="w">FormSaathi explains</span>Haan, Mobile number zaroori hai. Iske bina form nahi bheja ja sakta.</div>
+    </div>
+    <div class="chatcol">
+      <h3>A wrong answer gets a warning</h3><p class="sub">It says what is wrong and how to fix it</p>
+      <div class="bub fs"><span class="w">FormSaathi</span>Aapka mobile number kya hai?</div>
+      <div class="bub me"><span class="w">User</span>98765 4321</div>
+      <div class="bub warn"><span class="w">Warning</span><strong>Adhoora jawab</strong>Mujhe sirf 9 digit mile: 9 8 7 6 5 4 3 2 1. Mobile number 10 digit ka hota hai, yaani 1 digit kam hain.</div>
+      <div class="bub me"><span class="w">User</span>Meri umar 150 hai.</div>
+      <div class="bub warn"><span class="w">Warning</span><strong>Galat jawab</strong>150 sahi umar nahi ho sakti. Kripya umar saalon mein bataiye, 0 se 120 ke beech.</div>
+    </div>
+  </div>
+  <div class="checks">
+    <div><b>Mobile</b>10 digits, starts with 6&ndash;9</div>
+    <div><b>PIN code</b>6 digits, never starts with 0</div>
+    <div><b>Email</b>needs @ and a domain</div>
+    <div><b>Age</b>between 0 and 120</div>
+    <div><b>Aadhaar</b>12 digits, typed by the user; only the count is checked</div>
+    <div><b>Review</b>rows that need fixing are marked before submit</div>
+  </div>
+  <div class="foot"><span class="flogo"><img src="logos/formsaathi-mark.png" alt=""><span><b>FormSaathi</b> &middot; Two-way conversation</span></span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
+</section>
+
+<section class="slide" data-title="1 · Languages">
+  <div class="top"></div>
+  <div class="sec">1 &middot; Multilingual by design</div>
+  <h2 style="margin-bottom:12px">Speaks the user's language, and switches mid-form by voice</h2>
+  <div class="g2" style="grid-template-columns: 1.55fr 1fr; gap: 22px;">
+    <div class="langs" id="langs">
+      <div class="lang"><div class="h"><span class="n">हिन्दी<small>Hindi</small></span><span class="t full">Full</span></div><p>नमस्ते! मैं फ़ॉर्म भरने में एक-एक कदम आपकी मदद करूँगा।</p></div>
+      <div class="lang sel"><div class="h"><span class="n">Hinglish<small>Hindi in English letters</small></span><span class="t full">Full</span></div><p>Namaste! Main form bharne mein ek-ek step aapki madad karunga.</p></div>
+      <div class="lang"><div class="h"><span class="n">English</span><span class="t full">Full</span></div><p>Namaste! I'll help you fill out this form, one step at a time.</p></div>
+      <div class="lang"><div class="h"><span class="n">தமிழ்<small>Tamil</small></span><span class="t core">Core</span></div><p>சரி, இனி தமிழில் பேசுகிறேன்.</p></div>
+      <div class="lang"><div class="h"><span class="n">বাংলা<small>Bengali</small></span><span class="t core">Core</span></div><p>ঠিক আছে, এখন বাংলায় বলব।</p></div>
+      <div class="lang"><div class="h"><span class="n">मराठी<small>Marathi</small></span><span class="t core">Core</span></div><p>ठीक आहे, आता मी मराठीत बोलेन.</p></div>
+      <div class="lang"><div class="h"><span class="n">తెలుగు<small>Telugu</small></span><span class="t core">Core</span></div><p>సరే, ఇప్పుడు తెలుగులో మాట్లాడతాను.</p></div>
+      <div class="lang"><div class="h"><span class="n">ಕನ್ನಡ<small>Kannada</small></span><span class="t core">Core</span></div><p>ಸರಿ, ಈಗ ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡುತ್ತೇನೆ.</p></div>
+      <div class="lang"><div class="h"><span class="n">ગુજરાતી<small>Gujarati</small></span><span class="t core">Core</span></div><p>બરાબર, હવે ગુજરાતીમાં બોલીશ.</p></div>
+    </div>
+    <div>
+      <div class="chatcol" style="margin-bottom:12px">
+        <h3>Switching language by voice</h3><p class="sub">From the hospital demo, mid-form</p>
+        <div class="bub fs"><span class="w">FormSaathi</span>Emergency contact number kya hai?</div>
+        <div class="bub me"><span class="w">User</span>English mein bolo.</div>
+        <div class="bub fs"><span class="w">FormSaathi</span>Okay, I will speak in English now. What is an emergency contact number?</div>
+        <div class="bub me"><span class="w">User</span>98123 45678</div>
+      </div>
+      <ul class="l" style="font-size:14px">
+        <li style="font-size:14px">Understands Hindi&ndash;English mixing and Hindi words for options: &ldquo;aankh&rdquo; &rarr; Ophthalmology.</li>
+        <li style="font-size:14px">Reads Devanagari answers and Hindi number words.</li>
+        <li style="font-size:14px">Voice commands in any language: &ldquo;peeche&rdquo;, &ldquo;chhodo&rdquo;, &ldquo;Tamil mein bolo&rdquo;.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="src" style="margin-top:10px; font-size:12.5px"><b>Full:</b> every phrase translated. <b>Core:</b> the main conversation phrases are translated, and the rest fall back to English. Full translation of all six is on the launch plan.</p>
+  <div class="foot"><span class="flogo"><img src="logos/formsaathi-mark.png" alt=""><span><b>FormSaathi</b> &middot; Languages</span></span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 5 -->
@@ -593,7 +700,8 @@
       <h3 style="color:#ff9f8a">Built and working today</h3>
       <ul class="l" style="color:#f1e4e9">
         <li>Chrome extension, Node.js service and two demo websites (a bank and a hospital).</li>
-        <li>Hindi, English and Hinglish, with voice commands and self-corrections.</li>
+        <li>A two-way conversation: users ask what a field means, and wrong answers get a clear warning.</li>
+        <li>Hindi, English and Hinglish in full, six more Indian languages in progress, switchable by voice.</li>
         <li>Runs with one command, <code>docker compose up</code>, and works without any API key.</li>
       </ul>
     </div>
