@@ -240,3 +240,29 @@ test("name: an email address is never taken as a name", () => {
   }
   assert.equal(P.extract(F("name"), "Bharat Kumar").value, "Bharat Kumar"); // "at" inside a name is fine
 });
+
+test("symbols: spoken symbol words become symbols", () => {
+  const A = F("text", { label: "Address" });
+  assert.equal(P.extract(A, "house number 12 slash 4 comma sector 21 dash B comma Jaipur").value, "House number 12/4, sector 21-B, Jaipur");
+  assert.equal(P.extract(A, "flat hash 21 , MG road").value, "Flat #21, MG road");
+  assert.equal(P.extract(A, "12 by 4 Gandhi Nagar").value, "12/4 Gandhi Nagar");
+  assert.equal(P.extract(A, "मकान नंबर 12 बटा 4 कॉमा गांधी नगर").value, "Makan Number 12/4, Gandhi Nagar");
+  // read back as words, so "12/4" isn't heard as a date or "12 by 4"
+  assert.equal(P.extract(A, "12 slash 4 sector 21 dash B").speak, "12 slash 4 sector 21 dash B");
+  const C = F("text", { label: "Comments" });
+  assert.equal(P.extract(C, "I paid 50 percent open bracket advance close bracket question mark").value, "I paid 50% (advance)?");
+  assert.equal(P.extract(C, "meeting at 10 colon 30, A and sign B").value, "Meeting at 10:30, A & B");
+  assert.equal(P.extract(C, "call plus 91 98765").value, "Call +91 98765");
+  // whole words only, and words that are also ordinary words stay words
+  assert.equal(P.extract(C, "pain in the colon, dashboard and commander").value, "Pain in the colon, dashboard and commander");
+  assert.equal(P.extract(C, "12 by 4 days").value, "12 by 4 days"); // "by" means / only in addresses
+});
+
+test("symbols: email, website and user name", () => {
+  assert.equal(P.extract(F("email"), "pooja plus test at the rate gmail dot com").value, "pooja+test@gmail.com");
+  assert.equal(P.extract(F("email"), "ram underscore 12 at gmail dot com").speak, "ram underscore 1 2 at the rate gmail dot com");
+  assert.equal(P.extract(F("url", { type: "url" }), "my website is w w w dot formsaathi dot com slash apply").value, "https://www.formsaathi.com/apply");
+  assert.equal(P.extract(F("url"), "example dot co dot in").value, "example.co.in");
+  assert.equal(P.extract(F("url"), "hello there").reason, "urlBad");
+  assert.equal(P.extract(F("username"), "my username is pooja underscore jain 99").value, "pooja_jain99");
+});

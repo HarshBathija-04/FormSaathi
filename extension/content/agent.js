@@ -332,7 +332,7 @@
   // Contextual validation: say what a valid answer looks like instead of a generic "didn't hear".
   const VALIDATION = { phone: "valPhone", pincode: "valPin", number: "valNumber", email: "valEmail", name: "valName", date: "unclearDate" };
   // What exactly was wrong with an answer, in the user's language: { title: "Incomplete answer", text: "I got only 9 digits…" }
-  const REASONS = new Set(["phoneShort", "phoneStart", "pinShort", "pinStart", "emailNoAt", "emailNoDomain", "ageRange", "nameIsEmail"]);
+  const REASONS = new Set(["phoneShort", "phoneStart", "pinShort", "pinStart", "emailNoAt", "emailNoDomain", "ageRange", "nameIsEmail", "urlBad"]);
   function problemText(r, f) {
     if (!r || !REASONS.has(r.reason)) return null;
     const got = ["phone", "pincode"].includes(f.kind) ? P.spellDigits(r.got) : r.got;

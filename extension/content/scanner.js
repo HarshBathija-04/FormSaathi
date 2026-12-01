@@ -110,6 +110,8 @@
     if (f.type === "tel" || /mobile|phone|contact (no|number)|whatsapp/.test(s)) return "phone";
     if (/pin\s?code|postal|zip/.test(s)) return "pincode";
     if (f.type === "number" || /\bage\b|\byears\b|amount|income|salary|count|number of/.test(s)) return "number";
+    if (f.type === "url" || /website|web site|\burl\b|homepage/.test(s) || /\burl\b/.test(hints)) return "url";
+    if (/user ?name|user ?id|login ?id|handle/.test(s) || /^username$/.test(f.el && f.el.getAttribute("autocomplete") || "")) return "username";
     if (/name/.test(s)) return "name";
     return "text";
   }

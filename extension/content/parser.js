@@ -29,7 +29,10 @@
   const NUKTA = { "क": "क़", "ख": "ख़", "ग": "ग़", "ज": "ज़", "ड": "ड़", "ढ": "ढ़", "फ": "फ़" };
   const VOW = { "अ": "a", "आ": "a", "इ": "i", "ई": "i", "उ": "u", "ऊ": "u", "ऋ": "ri", "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au", "ऑ": "o" };
   const MATRA = { "ा": "a", "ि": "i", "ी": "i", "ु": "u", "ू": "u", "ृ": "ri", "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ॉ": "o" };
+  // English words people say in Hindi addresses, spelled the usual way
+  const DEV_WORDS = { "नंबर": "number", "नम्बर": "number", "सेक्टर": "sector", "रोड": "road", "फ्लैट": "flat", "फ़्लैट": "flat", "ब्लॉक": "block", "कॉलोनी": "colony", "स्ट्रीट": "street", "हाउस": "house", "फ्लोर": "floor", "अपार्टमेंट": "apartment", "बिल्डिंग": "building", "टावर": "tower", "फेज": "phase", "फेज़": "phase", "मार्केट": "market", "स्टेशन": "station", "हॉस्पिटल": "hospital", "स्कूल": "school" };
   function translitWord(w) {
+    if (DEV_WORDS[w]) return DEV_WORDS[w];
     const chars = [...w];
     const syl = []; // {c, v, inherent}
     let out = "";
@@ -394,14 +397,15 @@
   const EMAIL_DEV = { "एट": "at", "ऐट": "at", "द": "the", "दी": "the", "रेट": "rate", "डॉट": "dot", "डोट": "dot", "प्वाइंट": "dot",
     "जीमेल": "gmail", "जी-मेल": "gmail", "याहू": "yahoo", "हॉटमेल": "hotmail", "हाटमेल": "hotmail", "आउटलुक": "outlook",
     "रेडिफमेल": "rediffmail", "रेडिफ़मेल": "rediffmail", "आईक्लाउड": "icloud", "कॉम": "com", "काम": "com", "इन": "in", "को": "co",
-    "ओआरजी": "org", "नेट": "net", "अंडरस्कोर": "underscore", "डैश": "dash", "हाइफ़न": "hyphen", "हाइफन": "hyphen" };
+    "ओआरजी": "org", "नेट": "net", "अंडरस्कोर": "underscore", "डैश": "dash", "हाइफ़न": "hyphen", "हाइफन": "hyphen", "प्लस": "plus" };
   const W = (words) => new RegExp(`(?<![a-z0-9])(?:${words})(?![a-z0-9])`, "g");
   function spokenEmail(text) {
     let s = norm(text).replace(/[ऀ-ॿ]+(?:-[ऀ-ॿ]+)?/g, (w) => EMAIL_DEV[w] || usualName(translit(w).toLowerCase())).toLowerCase();
     s = s.replace(W("at the rate of|at the rate|at the red|at d rate|at da rate|at rate|at the right|at sign|at symbol|at"), " @ ")
       .replace(W("dot|point|period"), " . ")
       .replace(W("underscore|under score"), " _ ")
-      .replace(W("dash|hyphen"), " - ");
+      .replace(W("dash|hyphen|minus"), " - ")
+      .replace(W("plus"), " + ");
     // drop a lead-in before the address ("my email is", "mera email id hai", "it's")
     const at = s.indexOf("@");
     if (at > 0) {
@@ -413,6 +417,81 @@
     // "gmailcom" when the "dot" wasn't heard
     s = s.replace(/@(gmail|yahoo|hotmail|outlook|rediffmail|icloud)(com|in|co\.in)$/, "@$1.$2");
     return s;
+  }
+
+  // ---------- symbols, as people say them ----------
+  // "house number 12 slash 4 comma sector 21 dash B" → "12/4, Sector 21-B"; "hash 21" → "#21";
+  // "12 बटा 4" → "12/4"; "कॉमा" → ",". Words are matched whole, so "dashboard" or "commander" stay.
+  // join: tight glues both sides (12/4), left sticks to the word before (a comma), right to the word
+  // after (#21), space keeps spaces round it (A & B).
+  const SYMS = [
+    ["at the rate of|at the rate|at the red|at rate|at sign|at symbol", "एट द रेट|एट दी रेट|ऐट द रेट|एट रेट", "@", "tight"],
+    ["full stop|fullstop|full-stop", "फुल स्टॉप|फ़ुल स्टॉप|पूर्ण ?विराम", ".", "left"],
+    ["dot", "डॉट|डोट", ".", "tight"],
+    ["comma", "कॉमा|कोमा|अल्प ?विराम", ",", "left"],
+    ["back ?slash", "बैक ?स्लैश", "\\", "tight"],
+    ["forward slash|slash|oblique", "फॉरवर्ड स्लैश|स्लैश", "/", "tight"],
+    ["hash ?tag|hash sign|hash symbol|hash|pound sign|number sign", "हैश ?टैग|हैश", "#", "right"],
+    ["hyphen|dash", "हाइफ़न|हाइफन|डैश", "-", "tight"],
+    ["underscore|under score", "अंडर ?स्कोर", "_", "tight"],
+    ["ampersand|and sign|and symbol", "एंड साइन|एम्परसेंड", "&", "space"],
+    ["plus sign|plus symbol|plus(?= ?\\d)", "प्लस साइन|प्लस(?= ?\\d)", "+", "right"],
+    ["percent sign|percentage sign|percent|per cent", "परसेंट|प्रतिशत", "%", "left"],
+    ["asterisk|star sign|star symbol", "एस्टेरिस्क|स्टार साइन", "*", "space"],
+    ["rupee sign|rupee symbol|rupees sign", "रुपये का निशान|रुपया साइन", "₹", "right"],
+    ["dollar sign|dollar symbol", "डॉलर साइन", "$", "right"],
+    ["open bracket|opening bracket|bracket open|open parenthesis|left bracket", "ब्रैकेट खोलो|ओपन ब्रैकेट|ब्रैकेट शुरू", "(", "right"],
+    ["close bracket|closing bracket|bracket close|close parenthesis|right bracket", "ब्रैकेट बंद|क्लोज ब्रैकेट|क्लोज़ ब्रैकेट", ")", "left"],
+    ["semicolon|semi colon", "सेमी ?कोलन", ";", "left"],
+    // "colon" alone is also a body part, so only as a sign or between numbers ("10 colon 30")
+    ["colon sign|colon symbol|colon(?= ?\\d)", "कोलन(?= ?\\d)", ":", "left"],
+    ["question mark", "क्वेश्चन मार्क|प्रश्न ?चिह्न|प्रश्नवाचक चिह्न", "?", "left"],
+    ["exclamation mark|exclamation point", "विस्मयादिबोधक चिह्न", "!", "left"],
+    ["apostrophe", "अपॉस्ट्रॉफी", "'", "tight"],
+    ["double quotes?|quotation marks?|inverted commas?", "", "\"", "space"],
+    ["equals sign|equal sign|equal to sign|equals", "बराबर का निशान", "=", "space"],
+    ["tilde", "", "~", "tight"],
+    ["vertical bar|pipe sign|pipe symbol", "", "|", "space"],
+  ];
+  const EDGE = "[\\p{L}\\p{N}\\p{M}]";
+  const JOIN = { tight: "\u0001", left: "\u0002", right: "\u0003", space: "\u0004" };
+  const SYM_RE = SYMS.map(([en, dev, sym, join]) =>
+    [new RegExp(`(?<!${EDGE})(?:${[en, dev].filter(Boolean).join("|")})(?!${EDGE})`, "giu"), JOIN[join] + sym + JOIN[join]]);
+  function spokenSymbols(text, opts = {}) {
+    let s = String(text || "");
+    // "12 by 4" / "12 बटा 4" is how house numbers are said
+    s = s.replace(/(\d)\s*(?:बटा|bata|batta)\s*(?=\d)/giu, "$1/");
+    if (opts.address) s = s.replace(/(\d)\s+by\s+(?=\d)/gi, "$1/");
+    for (const [re, mark] of SYM_RE) s = s.replace(re, () => ` ${mark} `);
+    s = s.replace(/\s*\u0001([^\u0001]+)\u0001\s*/g, "$1")
+      .replace(/\s*\u0002([^\u0002]+)\u0002\s*/g, "$1 ")
+      .replace(/\u0003([^\u0003]+)\u0003\s*/g, "$1")
+      .replace(/\s*\u0004([^\u0004]+)\u0004\s*/g, " $1 ")
+      .replace(/(\d): (?=\d)/g, "$1:")
+      .replace(/\s+([,;!?%)])/g, "$1") // "#21 , MG road" → "#21, MG road"
+      .replace(/([,;!?])(?=[\p{L}])/gu, "$1 ")
+      .replace(/\s+/g, " ").trim();
+    return s;
+  }
+  // read symbols back as words, so "12/4" is heard as "12 slash 4", not "12 by 4" or "12 April"
+  const SAY = { "@": "at the rate", "/": "slash", "\\": "backslash", "#": "hash", "_": "underscore", "&": "and", "+": "plus",
+    "*": "star", "=": "equals", "~": "tilde", "|": "bar", "(": "open bracket", ")": "close bracket", "₹": "rupees", "$": "dollar", "%": "percent" };
+  function sayable(v, opts = {}) {
+    let s = String(v).replace(/[@/\\#_&+*=~|()₹$%]/g, (c) => ` ${SAY[c]} `)
+      .replace(/(?<=[\p{L}\p{N}])-(?=[\p{L}\p{N}])/gu, " dash ");
+    if (opts.dots) s = s.replace(/\./g, " dot ").replace(/:/g, " colon ").replace(/\d+/g, (d) => ` ${spellDigits(d)} `);
+    return s.replace(/\s+/g, " ").trim();
+  }
+  // a website or user name: no spaces, symbols said as words ("w w w dot example dot com")
+  function spokenCompact(text, lead) {
+    let s = joinSpelled(norm(text)).text;
+    s = s.replace(/[ऀ-ॿ]+/g, (w) => EMAIL_DEV[w] || translit(w).toLowerCase());
+    s = s.replace(/(?<![a-z])(?:w ?w ?w|triple w|tripple w)(?![a-z])/g, "www")
+      .replace(/(?<![a-z])colon (?:double slash|slash slash|forward slash forward slash)(?![a-z])/g, "://")
+      .replace(/(?<![a-z])(?:point|period)(?![a-z])/g, "dot");
+    s = s.replace(lead, "").replace(/^(?:is|hai|it'?s|it is)\s+/, "");
+    s = spokenSymbols(s.replace(/(?<![a-z])colon(?![a-z])/g, "colon sign"));
+    return s.replace(/\s+/g, "").toLowerCase();
   }
 
   function extractOne(field, text) {
@@ -456,7 +535,7 @@
       const e = spokenEmail(text);
       const m = e.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/);
       // read back the way people say it: "pooja at the rate gmail dot com" (digits one by one)
-      if (m) return { ok: true, value: m[0], display: m[0], speak: m[0].replace(/@/, " at the rate ").replace(/\./g, " dot ").replace(/_/g, " underscore ").replace(/\d+/g, (d) => ` ${spellDigits(d)} `).replace(/\s+/g, " ").trim() };
+      if (m) return { ok: true, value: m[0], display: m[0], speak: sayable(m[0], { dots: true }) };
       if (e.length > 2 && !e.includes("@")) return { ok: false, reason: "emailNoAt", got: e.slice(0, 60) };
       if (/@/.test(e) && !/@[a-z0-9-]+\.[a-z]{2,}/.test(e)) return { ok: false, reason: "emailNoDomain", got: e.slice(0, 60) };
       return { ok: false };
@@ -478,8 +557,20 @@
       const speak = sp.spelled.length ? `${v} — ${sp.spelled.map((w) => w.toUpperCase().split("").join(", ")).join("; ")}` : v;
       return { ok: true, value: v, display: v, speak, spelled: sp.spelled.length > 0 };
     }
-    // free text (address, complaint…)
-    let s = stripFillers(text, true);
+    if (kind === "url") {
+      let v = spokenCompact(text, /^.*?\b(?:website|web site|site|url|link|homepage)\s*(?:is|hai|h)?\s+/);
+      if (!/^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#:]\S*)?$/.test(v)) return { ok: false, reason: v.length > 2 ? "urlBad" : undefined, got: v.slice(0, 60) };
+      if (field.type === "url" && !/^https?:\/\//.test(v)) v = "https://" + v;
+      return { ok: true, value: v, display: v, speak: sayable(v.replace(/^https?:\/\//, ""), { dots: true }) };
+    }
+    if (kind === "username") {
+      const v = spokenCompact(text, /^.*?\b(?:user ?name|user id|login id|login|handle)\s*(?:is|hai|h)?\s+/);
+      if (v.length < 2) return { ok: false };
+      return { ok: true, value: v, display: v, speak: sayable(v, { dots: true }) };
+    }
+    // free text (address, complaint…): spoken symbols become symbols ("12 slash 4" → "12/4")
+    const isAddress = /address|village|town|city|district|street|house|flat|pata|gaon|पता/i.test(field.label);
+    let s = spokenSymbols(stripFillers(text, true), { address: isAddress });
     const pageEnglish = !/^(hi|mr|ne)/i.test(document.documentElement.lang || "en");
     if (pageEnglish && hasDev(s)) {
       s = translit(s);
@@ -488,7 +579,7 @@
     s = s.replace(/\s+/g, " ").trim();
     if (s.length < 2) return { ok: false };
     const v = s.charAt(0).toUpperCase() + s.slice(1);
-    return { ok: true, value: v, display: v, speak: v };
+    return { ok: true, value: v, display: v, speak: sayable(v) };
   }
 
   // ---------- voice commands ----------
@@ -570,5 +661,5 @@
     return r.ok ? null : r;
   }
 
-  FS.parser = { joinSpelled, norm, isYes, isNo, extract, intent, checkValue, translit, wordsToNumbers, spokenDigits, parseDate, stripFillers, spellDigits, matchChoice };
+  FS.parser = { joinSpelled, spokenSymbols, sayable, norm, isYes, isNo, extract, intent, checkValue, translit, wordsToNumbers, spokenDigits, parseDate, stripFillers, spellDigits, matchChoice };
 })();
