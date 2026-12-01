@@ -177,6 +177,61 @@
     #bar, #prog, #toc, .hint, .noprint, .play, .sw { display: none !important; }
     .exec .go { visibility: hidden; }
   }
+  /* partner logos: PDF only */
+  .logos, .logos-hero { display: none; }
+  .logos { align-items: center; gap: 12px; background: #fff; border-radius: 6px; padding: 3px 10px; }
+  .logos img { height: 16px; width: auto; display: block; }
+  .logos .x { font-size: 11px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+  .logos-hero { position: absolute; right: 72px; top: 52px; align-items: center; gap: 22px; background: #fff; border-radius: 10px; padding: 12px 20px; }
+  .logos-hero .x { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .logos-hero img { height: 30px; width: auto; display: block; }
+  @media print { .logos, .logos-hero { display: flex; } .foot { align-items: center; } }
+
+  /* ---------- flowcharts (vector, no images) ---------- */
+  .flow { display: flex; align-items: stretch; }
+  .node { flex: 1; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 10px 12px; font-size: 15px; line-height: 1.35;
+    display: flex; align-items: center; min-height: 64px; }
+  .node b { font-size: 15px; }
+  .node.pri { border: 1.5px solid var(--navy); }
+  .node.bad { background: var(--bad-soft); border-color: #e7c2c2; color: var(--bad); font-weight: 600; }
+  .node.ok { background: var(--good-soft); border-color: #bfdcc9; color: var(--good); font-weight: 600; }
+  .node.ok b, .node.bad b { color: inherit; }
+  .ar { flex: none; width: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--accent); font-size: 22px; font-weight: 800; line-height: 1; }
+  .ar.w { width: 112px; }
+  .ar small { font-size: 11.5px; font-weight: 600; color: var(--muted); text-align: center; line-height: 1.2; margin-bottom: 3px; }
+  .jrow { display: grid; grid-template-columns: 150px 1fr; gap: 14px; align-items: center; margin-bottom: 14px; }
+  .jlbl { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--bad); }
+  .jlbl.g { color: var(--good); }
+  .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px; }
+  .chips div { background: var(--panel); border-radius: 10px; padding: 10px 12px; font-size: 14.5px; line-height: 1.35; }
+  .vlink { text-align: center; font-size: 12.5px; font-weight: 600; color: var(--muted); margin: 2px 0; }
+  .vlink::before { content: "\2191"; color: var(--accent); font-weight: 800; font-size: 16px; margin-right: 6px; }
+  .chain { display: grid; grid-template-columns: 170px 1fr; gap: 14px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .chain:last-of-type { border-bottom: 0; }
+  .chain .lbl { font-weight: 700; color: var(--navy); font-size: 15.5px; line-height: 1.3; }
+  .chain .lbl small { display: block; font-weight: 500; color: var(--muted); font-size: 12.5px; }
+  .chain .node { min-height: 52px; padding: 7px 11px; font-size: 14px; }
+  .loopwrap { position: relative; padding-bottom: 34px; }
+  .loopret { position: absolute; left: 6%; right: 6%; bottom: 4px; height: 22px; border: 2px solid var(--accent); border-top: 0; border-radius: 0 0 10px 10px; }
+  .loopret::before { content: ""; position: absolute; left: -7px; top: -4px; border: 6px solid transparent; border-bottom: 9px solid var(--accent); border-top: 0; }
+  .loopret span { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); background: #fff; padding: 0 10px; font-size: 12.5px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+  /* conversation flowchart */
+  .fc { position: relative; width: 1136px; height: 304px; }
+  .fc svg { position: absolute; inset: 0; pointer-events: none; }
+  .fc svg path { fill: none; stroke: var(--accent); stroke-width: 2; }
+  .fc svg text { font: 600 12px Inter, "Segoe UI", sans-serif; fill: var(--muted); }
+  .fn { position: absolute; width: 150px; height: 60px; display: flex; align-items: center; justify-content: center; text-align: center;
+    border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 14px; line-height: 1.25; padding: 4px 8px; color: var(--ink); z-index: 1; }
+  button.fn:hover { border-color: var(--navy-2); }
+  .fn.sel { border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); background: var(--panel); }
+  .fn.d { border: 1.5px solid var(--accent); background: var(--accent-soft); border-radius: 30px; font-weight: 700; color: #8a3d07; }
+  .fn.ok { background: var(--good-soft); border-color: #bfdcc9; color: var(--good); font-weight: 700; }
+  .fn.side { height: 140px; border-style: dashed; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; gap: 4px; font-size: 12.5px; }
+  .fn.side b { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  .legend { display: flex; gap: 18px; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .legend i { display: inline-block; width: 22px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; border: 1px solid var(--line); }
+  .legend i.d { border: 1.5px solid var(--accent); background: var(--accent-soft); border-radius: 8px; }
+  .legend i.ok { background: var(--good-soft); border-color: #bfdcc9; }
 </style>
 </head>
 <body>
@@ -193,6 +248,7 @@
     <div><div class="k">Languages</div><div class="v">Hindi, English, Hinglish (+6 next)</div></div>
     <div><div class="k">Works on</div><div class="v">Any website, no setup</div></div>
   </div>
+  <div class="logos-hero"><span class="x">Wispr Hackathon</span><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></div>
   <div class="hint noprint">Navigate with &larr; &rarr; &middot; press T for contents</div>
   <div class="foot"><span><b>FormSaathi</b></span><span class="pn"></span></div>
 </section>
@@ -209,10 +265,10 @@
       <p>First-time, rural, elderly and low-literacy users and non-English speakers, and the staff who help them. India has about 886 million internet users; even 1% of them is close to 9 million people.</p><span class="go">&rsaquo;</span></button>
     <button data-go="7"><div class="k"><small>3 &middot; What it depends on</small>Nothing it cannot replace</div>
       <p>Browser speech recognition and voices, an optional AI model (Groq or Claude) and an optional website reader. The voice flow itself needs no paid service, and every dependency has a working fallback.</p><span class="go">&rsaquo;</span></button>
-    <button data-go="9"><div class="k"><small>4 &middot; Launch plan</small>Go where help is already given</div>
+    <button data-go="10"><div class="k"><small>4 &middot; Launch plan</small>Go where help is already given</div>
       <p>Pilot at Common Service Centres, rural bank correspondents and hospital help desks; then a free Chrome Web Store release in Hindi and English, Hindi video guides on YouTube and WhatsApp, and an open standard for websites.</p><span class="go">&rsaquo;</span></button>
   </div>
-  <div class="foot"><span><b>FormSaathi</b> &middot; At a glance</span><span class="pn"></span></div>
+  <div class="foot"><span><b>FormSaathi</b> &middot; At a glance</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 3 -->
@@ -220,46 +276,70 @@
   <div class="top"></div>
   <div class="sec">1 &middot; The problem</div>
   <h2>Online forms are built for people who can read, type and write English</h2>
-  <p class="lead">Bank KYC, hospital registration, government schemes, admissions and job portals have all moved online. For a large part of India, the form itself is now the barrier.</p>
-  <div class="g2">
-    <div class="box f">
-      <h3>Why users get stuck</h3>
-      <ul class="l">
-        <li><b>Typing:</b> small keyboards, unfamiliar scripts, and vision, motor or age-related limits.</li>
-        <li><b>Language:</b> most forms are written only in English.</li>
-        <li><b>Jargon:</b> KYC, IFSC, nominee and permanent address are never explained.</li>
-        <li><b>Hidden rules:</b> &ldquo;only if under 18&rdquo; or &ldquo;only if salaried&rdquo; is rarely stated clearly.</li>
-      </ul>
-    </div>
-    <div class="box a">
-      <h3>What it costs them today</h3>
-      <ul class="l">
-        <li>Wrong or incomplete submissions, rejections and repeat visits.</li>
-        <li>Fees paid to agents, often with OTPs and Aadhaar numbers handed to strangers.</li>
-        <li>Hours of staff time at banks, hospitals and colleges spent filling forms for others.</li>
-        <li>Benefits and services left unclaimed.</li>
-      </ul>
-    </div>
+  <div class="chips">
+    <div><b>Typing</b><br>small keyboards, unfamiliar scripts, age, vision or motor limits</div>
+    <div><b>Language</b><br>most forms are written only in English</div>
+    <div><b>Jargon</b><br>KYC, IFSC, nominee and permanent address are never explained</div>
+    <div><b>Hidden rules</b><br>&ldquo;only if under 18&rdquo; or &ldquo;only if salaried&rdquo; is rarely stated</div>
   </div>
-  <div class="foot"><span><b>FormSaathi</b> &middot; The problem</span><span class="pn"></span></div>
+  <div class="jrow"><div class="jlbl">Today</div>
+    <div class="flow">
+      <div class="node"><span>Finds a bank or hospital form in English</span></div><div class="ar">&rarr;</div>
+      <div class="node"><span>Cannot read or type it alone</span></div><div class="ar">&rarr;</div>
+      <div class="node"><span>Pays an agent and shares OTP and Aadhaar</span></div><div class="ar">&rarr;</div>
+      <div class="node"><span>Mistakes go unnoticed</span></div><div class="ar">&rarr;</div>
+      <div class="node bad"><span>Rejected; comes back again</span></div>
+    </div></div>
+  <div class="jrow"><div class="jlbl g">With FormSaathi</div>
+    <div class="flow">
+      <div class="node"><span>Taps the mic on the same form</span></div><div class="ar">&rarr;</div>
+      <div class="node"><span>Answers in Hindi, one question at a time</span></div><div class="ar">&rarr;</div>
+      <div class="node"><span>Hears every answer read back</span></div><div class="ar">&rarr;</div>
+      <div class="node"><span>Types only OTP and ID numbers</span></div><div class="ar">&rarr;</div>
+      <div class="node ok"><span>Correct form, submitted by the user</span></div>
+    </div></div>
+  <p class="src" style="margin-top:6px; font-size:13.5px">The cost today: fees to agents, private numbers handed to strangers, staff time spent typing for others, and benefits left unclaimed.</p>
+  <div class="foot"><span><b>FormSaathi</b> &middot; The problem</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 4 -->
 <section class="slide" data-title="1 · How voice solves it">
   <div class="top"></div>
   <div class="sec">1 &middot; How voice solves it</div>
-  <h2>Talk to the form the way you would talk to a helper</h2>
-  <div class="steps" id="steps">
-    <button data-i="0"><div class="num-lbl">Step 1 &middot; Detect</div><p>A mic appears on any page with a form. Websites need no setup.</p></button>
-    <button data-i="1"><div class="num-lbl">Step 2 &middot; Understand</div><p>FormSaathi reads the form and the site's own pages to learn its purpose and fields.</p></button>
-    <button data-i="2"><div class="num-lbl">Step 3 &middot; Ask</div><p>One question at a time, spoken in the user's language, with the field highlighted.</p></button>
-    <button data-i="3" class="sel"><div class="num-lbl">Step 4 &middot; Verify</div><p>The answer is pulled out of natural speech and read back; numbers digit by digit.</p></button>
-    <button data-i="4"><div class="num-lbl">Step 5 &middot; Explain</div><p>&ldquo;What does this mean?&rdquo; or &ldquo;Where do I find this?&rdquo; is answered in one line.</p></button>
-    <button data-i="5"><div class="num-lbl">Step 6 &middot; Submit</div><p>Every answer is read back; the form is sent only after a clear spoken &ldquo;yes&rdquo;.</p></button>
+  <h2 style="margin-bottom:10px">One conversation, from first question to submission</h2>
+  <div class="fc" id="fc">
+    <svg viewBox="0 0 1136 304" width="1136" height="304" aria-hidden="true">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:#c2560b;stroke:none"/></marker></defs>
+      <path d="M150 60 H195" marker-end="url(#ah)"/>
+      <path d="M347 60 H392" marker-end="url(#ah)"/>
+      <path d="M544 60 H589" marker-end="url(#ah)"/>
+      <path d="M741 60 H786" marker-end="url(#ah)"/>
+      <path d="M938 60 H984" marker-end="url(#ah)"/>
+      <path d="M1061 30 V10 H666 V28" marker-end="url(#ah)"/><text x="800" y="24">No: asks again</text>
+      <path d="M1061 90 V198" marker-end="url(#ah)"/><text x="1069" y="150">Yes</text>
+      <path d="M986 230 H940" marker-end="url(#ah)"/>
+      <path d="M863 200 V150 H469 V92" marker-end="url(#ah)"/><text x="610" y="143">Yes: next question</text>
+      <path d="M788 230 H743" marker-end="url(#ah)"/><text x="753" y="222">No</text>
+      <path d="M591 230 H546" marker-end="url(#ah)"/>
+      <path d="M469 260 V290 H666 V262" marker-end="url(#ah)"/><text x="530" y="284">No: edit an answer</text>
+      <path d="M394 230 H349" marker-end="url(#ah)"/><text x="358" y="222">Yes</text>
+    </svg>
+    <button class="fn" data-i="0" style="left:0;top:30px">Mic appears on any form</button>
+    <button class="fn" data-i="1" style="left:197px;top:30px">Reads the form and its website</button>
+    <button class="fn" data-i="2" style="left:394px;top:30px">Asks one question in the user's language</button>
+    <button class="fn" data-i="3" style="left:591px;top:30px">Listens and extracts the answer</button>
+    <button class="fn" data-i="3" style="left:788px;top:30px">Reads it back, digit by digit</button>
+    <div class="fn d" style="left:986px;top:30px">Correct?</div>
+    <button class="fn" data-i="6" style="left:986px;top:200px">Fills the field on the page</button>
+    <div class="fn d" style="left:788px;top:200px">More fields?</div>
+    <button class="fn" data-i="5" style="left:591px;top:200px">Reads all answers back</button>
+    <div class="fn d" style="left:394px;top:200px">User says &ldquo;yes&rdquo;?</div>
+    <button class="fn ok" data-i="5" style="left:197px;top:200px">Form submitted</button>
+    <button class="fn side" data-i="4" style="left:0;top:150px"><b>At any point</b><span>&ldquo;What does this mean?&rdquo; &rarr; one-line explanation</span><span>Secret field &rarr; mic off, user types</span><span>&ldquo;Go back&rdquo; &rarr; earlier question</span></button>
   </div>
-  <div class="dlg" id="dlg"></div>
-  <div class="band" style="margin-top:14px">Passwords, OTPs and ID numbers are never spoken: FormSaathi stops listening and the user types them. <b>Voice for everything else, privacy for what matters.</b></div>
-  <div class="foot"><span><b>FormSaathi</b> &middot; How voice solves it <span class="noprint">&middot; select a step to see the dialogue</span></span><span class="pn"></span></div>
+  <div class="legend"><span><i></i>Step</span><span><i class="d"></i>Decision</span><span><i class="ok"></i>Result</span><span class="noprint">Select a step to see the real dialogue.</span></div>
+  <div class="dlg" id="dlg" style="margin-top:10px"></div>
+  <div class="foot"><span><b>FormSaathi</b> &middot; How voice solves it</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 5 -->
@@ -269,14 +349,16 @@
   <h2>Who it is for, and how many of them there are</h2>
   <div class="g2" style="grid-template-columns: 1fr 1.08fr;">
     <div>
-      <div class="box f" style="margin-bottom:12px">
+      <div class="box f">
         <div class="num-lbl">Primary &middot; people filling forms</div>
         <p>First-time and rural internet users, elderly people, low-literacy users, non-English speakers, and anyone for whom typing is hard.</p>
       </div>
-      <div class="box" style="margin-bottom:12px">
+      <div class="vlink">help them fill forms</div>
+      <div class="box">
         <div class="num-lbl">Secondary &middot; people who help them</div>
         <p>CSC operators, bank correspondents, hospital help desks, college admission cells and NGO workers, who can serve more people in less time.</p>
       </div>
+      <div class="vlink">serve customers for</div>
       <div class="box">
         <div class="num-lbl">Beneficiaries &middot; organisations</div>
         <p>Banks, hospitals, colleges and government portals that receive fewer incorrect and rejected applications.</p>
@@ -297,7 +379,7 @@
       </div>
     </div>
   </div>
-  <div class="foot"><span><b>FormSaathi</b> &middot; Our users</span><span class="pn"></span></div>
+  <div class="foot"><span><b>FormSaathi</b> &middot; Our users</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 6 -->
@@ -318,7 +400,7 @@
     <div class="box a"><h3>Speaking is faster than typing</h3><p>In a Stanford study, speech input on phones was about <b>3 times faster</b> than typing, with fewer errors. For a user who struggles with a keyboard, the gap is far larger.</p><p class="src" style="margin-top:4px">Ruan et al., Stanford University &amp; University of Washington, 2016</p></div>
     <div class="box a"><h3>A conversation, not a mic button</h3><p>Dictation fills one box. FormSaathi runs the whole form: it asks, explains, checks, applies the form's rules and fills each field, while the user stays in control.</p></div>
   </div>
-  <div class="foot"><span><b>FormSaathi</b> &middot; Why voice-first</span><span class="pn"></span></div>
+  <div class="foot"><span><b>FormSaathi</b> &middot; Why voice-first</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 7 -->
@@ -342,7 +424,32 @@
     </tbody>
   </table>
   <div class="status" id="depStatus"><b>The voice flow itself needs no paid service.</b> Asking, understanding answers, reading back, filling and confirming all run in the browser. <span class="noprint">Select a service to simulate an outage.</span></div>
-  <div class="foot"><span><b>FormSaathi</b> &middot; What it depends on</span><span class="pn"></span></div>
+  <div class="foot"><span><b>FormSaathi</b> &middot; What it depends on</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
+</section>
+
+<section class="slide" data-title="3 · When something fails">
+  <div class="top"></div>
+  <div class="sec">3 &middot; What happens when a service fails</div>
+  <h2 style="margin-bottom:12px">Every chain ends in a step that runs free, in the browser</h2>
+  <div class="chain"><div class="lbl">Understanding the form<small>AI summary</small></div>
+    <div class="flow"><div class="node pri"><span><b>Groq</b>&nbsp;gpt-oss-120b (or Claude)</span></div><div class="ar w"><small>rate limit</small>&rarr;</div>
+      <div class="node"><span><b>Groq</b>&nbsp;gpt-oss-20b</span></div><div class="ar w"><small>no key or error</small>&rarr;</div>
+      <div class="node ok"><span>Built-in reader: labels, help text, FAQ, site file</span></div></div></div>
+  <div class="chain"><div class="lbl">Reaching our server<small>Node.js</small></div>
+    <div class="flow"><div class="node pri"><span><b>FormSaathi server</b></span></div><div class="ar w"><small>no reply in 9 s</small>&rarr;</div>
+      <div class="node ok"><span>Conversation starts anyway with the built-in reader</span></div></div></div>
+  <div class="chain"><div class="lbl">Reading the website<small>purpose, FAQ, help</small></div>
+    <div class="flow"><div class="node pri"><span><b>Scrapingdog</b>&nbsp;on the server</span></div><div class="ar w"><small>no key</small>&rarr;</div>
+      <div class="node"><span>Browser reads the same pages</span></div><div class="ar w"><small>pages unavailable</small>&rarr;</div>
+      <div class="node ok"><span>Form labels and help text</span></div></div></div>
+  <div class="chain"><div class="lbl">Hearing the user<small>speech recognition</small></div>
+    <div class="flow"><div class="node pri"><span><b>Chrome speech</b>&nbsp;recognition</span></div><div class="ar w"><small>not understood</small>&rarr;</div>
+      <div class="node"><span>Asks again, gently</span></div><div class="ar w"><small>fails twice</small>&rarr;</div>
+      <div class="node ok"><span>Tap-to-answer buttons or typing</span></div></div></div>
+  <div class="chain"><div class="lbl">Speaking to the user<small>text-to-speech</small></div>
+    <div class="flow"><div class="node pri"><span><b>Device voice</b></span></div><div class="ar w"><small>no voice installed</small>&rarr;</div>
+      <div class="node ok"><span>Every line is also shown as text</span></div></div></div>
+  <div class="foot"><span><b>FormSaathi</b> &middot; When something fails</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 8 -->
@@ -377,7 +484,7 @@
   </div>
   <div class="archinfo"><p id="archText"><b>One answer, end to end:</b> the user speaks &rarr; browser speech recognition &rarr; parsed locally &rarr; read back &rarr; user confirms &rarr; field filled. No server round trip per answer, so replies are fast.</p>
     <button class="play noprint" id="play">Play one answer</button></div>
-  <div class="foot"><span><b>FormSaathi</b> &middot; Architecture <span class="noprint">&middot; select a component for details</span></span><span class="pn"></span></div>
+  <div class="foot"><span><b>FormSaathi</b> &middot; Architecture <span class="noprint">&middot; select a component for details</span></span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 9 -->
@@ -414,8 +521,16 @@
       </ul>
     </div>
   </div>
-  <div class="band" style="margin-top:18px"><b>Growth loops:</b> one operator serves dozens of people a day &middot; every website that publishes a context file improves results for all its visitors &middot; users who succeed share the video guides with family. <b>Model:</b> free for individuals; paid hosted version for organisations.</div>
-  <div class="foot"><span><b>FormSaathi</b> &middot; Launch plan</span><span class="pn"></span></div>
+  <h3 style="margin-top:18px">Growth loop</h3>
+  <div class="loopwrap"><div class="flow">
+    <div class="node pri"><span>Operators at CSCs and help desks use it with their visitors</span></div><div class="ar">&rarr;</div>
+    <div class="node"><span>Users succeed and share Hindi video guides with family</span></div><div class="ar">&rarr;</div>
+    <div class="node"><span>New users install it free from the Chrome Web Store</span></div><div class="ar">&rarr;</div>
+    <div class="node"><span>Websites publish <code>formsaathi.json</code> for their forms</span></div><div class="ar">&rarr;</div>
+    <div class="node ok"><span>Better answers for every visitor</span></div>
+  </div><div class="loopret"><span>more users bring more partners and websites</span></div></div>
+  <p class="src" style="font-size:13.5px; margin-top:4px"><b>Business model:</b> free for individuals; a paid, hosted and branded version for banks, hospitals and portals.</p>
+  <div class="foot"><span><b>FormSaathi</b> &middot; Launch plan</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 10 -->
@@ -449,7 +564,7 @@
       </table>
     </div>
   </div>
-  <div class="foot"><span><b>FormSaathi</b> &middot; Measuring the launch</span><span class="pn"></span></div>
+  <div class="foot"><span><b>FormSaathi</b> &middot; Measuring the launch</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 11 -->
@@ -475,7 +590,7 @@
     </div>
   </div>
   <p style="font-size:30px; font-weight:800; margin-top:52px; color:#fff">FormSaathi: the conversation is the form.</p>
-  <div class="foot"><span><b>FormSaathi</b> &middot; Demo video: see the YouTube link in the submission</span><span class="pn"></span></div>
+  <div class="foot"><span><b>FormSaathi</b> &middot; Demo video: see the YouTube link in the submission</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 </div></div>
@@ -552,14 +667,15 @@
     [['User', '35.'], ['FormSaathi', 'Aapki umar: 3 5. Sahi hai?'], ['User', 'Nahi, 35 nahi, 53.'], ['FormSaathi', 'Aapki umar: 5 3. Sahi hai?']],
     [['User', 'Iska matlab kya hai?'], ['FormSaathi', 'Aapke pita ka naam, ya agar aap shaadi shuda hain to husband/wife ka naam.']],
     [['FormSaathi', 'Aapke saare jawab yeh hain. Kya main form submit kar doon?'], ['User', 'Haan, submit kar do.']],
+    [['User', 'Haan.'], ['FormSaathi', 'The Age field is filled with 53 and highlighted on the page. Next: Aapka ling kya hai?']],
   ];
   const dlg = document.getElementById('dlg');
-  const stepBtns = [...document.querySelectorAll('#steps button')];
+  const stepBtns = [...document.querySelectorAll('#fc [data-i]')];
   function showStep(i) {
-    stepBtns.forEach((b, j) => b.classList.toggle('sel', j === i));
+    stepBtns.forEach((b) => b.classList.toggle('sel', Number(b.dataset.i) === i));
     dlg.innerHTML = D[i].map(([w, t]) => `<div class="row"><div class="who ${w === 'FormSaathi' ? 'fs' : ''}">${w}</div><div>${t}</div></div>`).join('');
   }
-  stepBtns.forEach((b, i) => (b.onclick = () => showStep(i)));
+  stepBtns.forEach((b) => (b.onclick = () => showStep(Number(b.dataset.i))));
   showStep(3);
 
   // ---- reach estimate ----
