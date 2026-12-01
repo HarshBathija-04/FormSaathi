@@ -119,6 +119,8 @@
             if (err && !["no-speech", "aborted"].includes(err)) return finish(result());
             return setTimeout(startOne, 100); // quiet timer is still running and will end it
           }
+          // speech was heard but no words came out of it: say so, don't treat it as silence
+          if (heard && (!err || err === "no-speech" || err === "no-match")) return finish({ error: "unclear" });
           const silent = !err || err === "no-speech" || (err === "aborted" && !heard);
           // nothing heard yet and nothing went wrong → listen again, until timeoutMs
           if (silent && Date.now() < started + timeoutMs - 1500) return setTimeout(startOne, 150);

@@ -197,6 +197,13 @@
   }
 
   function onListenError(err) {
+    // they spoke, but the words couldn't be made out (noise, a soft voice): ask again, kindly
+    if (err === "unclear") {
+      st.silence++;
+      if (st.silence <= 3) return prompt(`${T("didntHear")} ${st.lastPrompt}`, { silence: true });
+      st.silence = 0;
+      return prompt(T("typeOffer"));
+    }
     if (err === "no-speech" || err === "aborted") {
       st.silence++;
       if (st.silence <= 2) return prompt(T("silence", { q: st.lastPrompt }), { silence: true });
