@@ -165,6 +165,20 @@
     return my === st.turn && !st.paused;
   }
 
+  // How long a pause ends the answer, by what is being asked. A yes/no is short; a phone number is
+  // often said in two or three groups; an email or address comes in pieces with thinking pauses.
+  const PAUSE = { phone: 2500, pincode: 2200, number: 1800, date: 2200, name: 2000, email: 3000, url: 3000, username: 2500, text: 3000, choice: 1500, check: 1200 };
+  function listenTiming() {
+    const f = cur();
+    if (st.mode === "ask" && f) {
+      const long = f.kind === "text" || f.el?.tagName === "TEXTAREA";
+      return { pauseMs: PAUSE[f.kind] || 2000, timeoutMs: long ? 20000 : 15000, maxMs: long ? 60000 : 30000 };
+    }
+    // "yes" / "no" / "haan": answer quickly, but still catch "no, it's…" said in two breaths
+    if (["confirm", "review", "askStart", "askLang"].includes(st.mode)) return { pauseMs: 1200, timeoutMs: 15000, maxMs: 25000 };
+    return { pauseMs: 1500, timeoutMs: 15000, maxMs: 30000 };
+  }
+
   async function listenOnce(my) {
     if ((await voice.micPermission()) === "denied") {
       if (my === st.turn) ui.setState("error", T("errMic"));
@@ -172,7 +186,7 @@
     }
     if (my !== st.turn || st.paused) return;
     ui.setState("listening");
-    const r = await voice.listen(L().recog, { onInterim: (x) => ui.heard(maskSecrets(x), true) });
+    const r = await voice.listen(L().recog, { ...listenTiming(), onInterim: (x) => ui.heard(maskSecrets(x), true) });
     if (my !== st.turn || st.paused) return;
     if (r.error) return onListenError(r.error);
     st.silence = 0;
@@ -568,7 +582,7 @@
     if (my !== st.turn || st.mode !== "sensitive") return undefined;
     ui.quick(sensitiveChips());
     ui.setState("listening");
-    const r = await voice.listen(L().recog); // no onInterim: nothing heard is put on screen
+    const r = await voice.listen(L().recog, { pauseMs: 1800 }); // no onInterim: nothing heard is put on screen
     if (my !== st.turn || st.mode !== "sensitive") return undefined;
     if (r.error) {
       if (["not-allowed", "service-not-allowed"].includes(r.error)) return ui.setState("error", T("errMic"));

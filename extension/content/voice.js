@@ -52,17 +52,39 @@
   // One listening turn. Resolves {text, alts, confidence} or {error}.
   // Chrome gives up after a few seconds of silence ("no-speech"), which is too quick for someone who
   // thinks before answering — so while the time window lasts we quietly start the mic again.
-  function listen(locale, { onInterim, timeoutMs = 15000 } = {}) {
+  // Chrome's recognizer stops at the first short pause, so "98765… 43210" or an address said in
+  // pieces would be cut off. After each piece we keep listening for `pauseMs`: if the person goes
+  // on, the pieces are joined; if they stay quiet that long, the answer is complete.
+  //   timeoutMs: how long to wait for the person to START speaking
+  //   pauseMs:   how long a pause ends the answer (short for yes/no, long for addresses)
+  //   maxMs:     the longest one answer may take
+  function listen(locale, { onInterim, timeoutMs = 15000, pauseMs = 1200, maxMs = 30000 } = {}) {
     return new Promise((resolve) => {
       if (!SR) return resolve({ error: "unsupported" });
       abort();
       const my = ++listenToken;
-      const deadline = Date.now() + timeoutMs;
-      let settled = false, r = null;
-      const finish = (v) => { if (!settled) { settled = true; clearTimeout(timer); if (rec === r) rec = null; resolve(v); } };
-      const timer = setTimeout(() => { if (r) { try { r.stop(); } catch {} } }, timeoutMs);
+      const started = Date.now();
+      const parts = []; // finished pieces of this answer
+      let settled = false, r = null, quiet = null, talking = false;
+      const result = () => {
+        const text = parts.map((p) => p.text).join(" ").replace(/\s+/g, " ").trim();
+        return { text, confidence: Math.min(...parts.map((p) => p.confidence || 1)), alts: parts.length === 1 ? parts[0].alts : [] };
+      };
+      const stopNow = () => { if (r) { try { r.stop(); } catch {} } };
+      const finish = (v) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer); clearTimeout(quiet); clearTimeout(hardStop);
+        if (rec === r) { try { r.abort(); } catch {} rec = null; }
+        resolve(v);
+      };
+      // nothing said at all: give up after timeoutMs; something said: never longer than maxMs
+      // (someone already mid-sentence when timeoutMs runs out is not cut off)
+      const timer = setTimeout(() => (parts.length ? finish(result()) : talking ? null : stopNow()), timeoutMs);
+      const hardStop = setTimeout(() => (parts.length ? finish(result()) : stopNow()), maxMs);
       const startOne = () => {
-        if (settled || my !== listenToken) return finish({ error: "aborted" });
+        if (settled) return;
+        if (my !== listenToken) return finish({ error: "aborted" });
         let final = null, heard = false, err = null;
         r = new SR();
         rec = r;
@@ -78,19 +100,31 @@
               final = { text: res[0].transcript.trim(), confidence: res[0].confidence, alts: [...res].slice(1).map((a) => a.transcript.trim()) };
             } else interim += res[0].transcript;
           }
-          if (interim) heard = true;
-          if (interim && onInterim) onInterim(interim);
+          if (interim || final) { heard = true; talking = true; clearTimeout(quiet); } // they kept talking
+          if (interim && onInterim) onInterim([...parts.map((p) => p.text), interim].join(" "));
         };
         r.onerror = (e) => { err = e.error || "error"; };
         r.onend = () => {
-          if (final && final.text) return finish(final);
+          if (settled) return;
           if (my !== listenToken) return finish({ error: "aborted" });
+          if (final && final.text) {
+            parts.push(final);
+            clearTimeout(timer);
+            if (pauseMs <= 0 || Date.now() - started >= maxMs) return finish(result());
+            // listen on; a pause of pauseMs with nothing new ends the answer
+            quiet = setTimeout(() => finish(result()), pauseMs);
+            return setTimeout(startOne, 100);
+          }
+          if (parts.length) { // the follow-up listen ended with nothing new
+            if (err && !["no-speech", "aborted"].includes(err)) return finish(result());
+            return setTimeout(startOne, 100); // quiet timer is still running and will end it
+          }
           const silent = !err || err === "no-speech" || (err === "aborted" && !heard);
-          // still inside the window and nothing went wrong but silence → listen again
-          if (silent && Date.now() < deadline - 1500) return setTimeout(startOne, 150);
+          // nothing heard yet and nothing went wrong → listen again, until timeoutMs
+          if (silent && Date.now() < started + timeoutMs - 1500) return setTimeout(startOne, 150);
           finish({ error: err && err !== "aborted" ? err : "no-speech" });
         };
-        try { r.start(); } catch (e) { finish({ error: String(e.message || e) }); }
+        try { r.start(); } catch (e) { finish(parts.length ? result() : { error: String(e.message || e) }); }
       };
       startOne();
     });
