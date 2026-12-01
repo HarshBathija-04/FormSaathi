@@ -9,8 +9,8 @@
 <style>
   @page { size: 1280px 720px; margin: 0; }
   :root {
-    --navy: #0f1f3d; --navy-2: #1c3461; --ink: #18202e; --muted: #5a6475; --line: #d9dee7;
-    --panel: #f4f6f9; --panel-2: #eaeef4; --accent: #c2560b; --accent-soft: #fbf0e7;
+    --navy: #29061a; --navy-2: #4a1630; --ink: #18202e; --muted: #5a6475; --line: #d9dee7;
+    --panel: #f4f6f9; --panel-2: #eaeef4; --accent: #cc4732; --accent-soft: #fbeeeb;
     --good: #1f6f43; --good-soft: #e8f3ec; --bad: #a12a2a; --bad-soft: #f8e9e9;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -23,7 +23,7 @@
   #stage { position: fixed; inset: 0 0 56px 0; display: flex; align-items: center; justify-content: center; }
   #deck { flex: none; width: 1280px; height: 720px; position: relative; transform-origin: center center; }
   .slide { position: absolute; inset: 0; width: 1280px; height: 720px; overflow: hidden; background: #fff;
-    padding: 56px 72px 64px; display: none; box-shadow: 0 10px 40px rgba(15,31,61,.18); }
+    padding: 56px 72px 64px; display: none; box-shadow: 0 10px 40px rgba(41,6,26,.18); }
   .slide.on { display: block; }
   .slide > .top { position: absolute; left: 0; top: 0; right: 0; height: 6px; background: var(--navy); }
   .slide > .top::after { content: ""; position: absolute; left: 0; top: 0; width: 160px; height: 6px; background: var(--accent); }
@@ -54,8 +54,8 @@
   .box.a { border-left: 4px solid var(--accent); }
   .num-lbl { font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 4px; }
   .band { background: var(--navy); color: #fff; border-radius: 10px; padding: 14px 20px; font-size: 17px; line-height: 1.45; }
-  .band b { color: #ffd3ad; }
-  .band code { background: #233b6b; color: #ffd3ad; }
+  .band b { color: #ffc9bd; }
+  .band code { background: #4a1a33; color: #ffc9bd; }
 
   table.t { width: 100%; border-collapse: collapse; }
   table.t th { text-align: left; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700;
@@ -68,18 +68,18 @@
   /* ---------- title / closing ---------- */
   .dark { background: var(--navy); color: #fff; }
   .dark h1, .dark h2, .dark h3, .dark b { color: #fff; }
-  .dark .sec { color: #ffb57a; }
-  .dark .foot { color: #aab6cc; border-color: #2a4170; }
+  .dark .sec { color: #ff9f8a; }
+  .dark .foot { color: #c9b3bd; border-color: #4a1a33; }
   .dark .foot b { color: #fff; }
-  .dark code { background: #233b6b; color: #ffd3ad; }
-  .title-sub { font-size: 28px; font-weight: 600; color: #dfe6f3; margin-top: 18px; max-width: 900px; line-height: 1.3; }
-  .title-line { font-size: 19px; color: #aab6cc; margin-top: 26px; max-width: 860px; line-height: 1.5; }
-  .meta { display: flex; margin-top: 54px; border-top: 1px solid #2a4170; width: fit-content; }
-  .meta > div { padding: 14px 32px 0; border-left: 1px solid #2a4170; }
+  .dark code { background: #4a1a33; color: #ffc9bd; }
+  .title-sub { font-size: 28px; font-weight: 600; color: #f1e4e9; margin-top: 18px; max-width: 900px; line-height: 1.3; }
+  .title-line { font-size: 19px; color: #c9b3bd; margin-top: 26px; max-width: 860px; line-height: 1.5; }
+  .meta { display: flex; margin-top: 54px; border-top: 1px solid #4a1a33; width: fit-content; }
+  .meta > div { padding: 14px 32px 0; border-left: 1px solid #4a1a33; }
   .meta > div:first-child { padding-left: 0; border-left: 0; }
-  .meta .k { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #ffb57a; font-weight: 700; }
+  .meta .k { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #ff9f8a; font-weight: 700; }
   .meta .v { font-size: 17px; color: #fff; margin-top: 4px; font-weight: 600; }
-  .hint { position: absolute; right: 72px; top: 60px; font-size: 13px; color: #aab6cc; }
+  .hint { position: absolute; right: 72px; top: 60px; font-size: 13px; color: #c9b3bd; }
 
   /* ---------- executive summary ---------- */
   .exec { display: grid; gap: 10px; }
@@ -108,10 +108,10 @@
   .stat .d { font-size: 14px; color: var(--ink); margin-top: 2px; line-height: 1.35; }
   .stat .src { margin-top: 4px; }
   .est { margin-top: 12px; background: var(--navy); color: #fff; border-radius: 10px; padding: 14px 16px; }
-  .est .lbl { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #ffb57a; font-weight: 700; }
+  .est .lbl { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #ff9f8a; font-weight: 700; }
   .est .out { font-size: 28px; font-weight: 800; margin: 4px 0 6px; }
-  .est input { width: 100%; accent-color: #ffb57a; }
-  .est .src { color: #aab6cc; }
+  .est input { width: 100%; accent-color: #ff9f8a; }
+  .est .src { color: #c9b3bd; }
 
   /* ---------- dependencies ---------- */
   .dep tr { cursor: pointer; }
@@ -122,7 +122,7 @@
   .dep tr.down .sw { background: var(--bad); color: #fff; border-color: var(--bad); }
   .status { margin-top: 12px; border-radius: 10px; padding: 12px 16px; font-size: 16px; line-height: 1.45; background: var(--good-soft); color: var(--good); border: 1px solid #cfe5d7; }
   .status b { color: inherit; }
-  .status.warn { background: var(--accent-soft); color: #8a3d07; border-color: #f2d5bd; }
+  .status.warn { background: var(--accent-soft); color: #8f2e1f; border-color: #f1cfc7; }
 
   /* ---------- architecture ---------- */
   .arch { display: grid; grid-template-columns: 1.5fr 1fr .9fr; gap: 0; align-items: stretch; }
@@ -150,13 +150,13 @@
 
   /* ---------- controls ---------- */
   #bar { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; background: var(--navy); color: #fff; display: flex; align-items: center; gap: 10px; padding: 0 18px; }
-  #bar button { background: transparent; color: #fff; border: 1px solid #2f4a7d; border-radius: 6px; padding: 6px 12px; font-size: 14px; }
-  #bar button:hover { background: #1c3461; }
-  #bar .ttl { font-size: 14px; color: #aab6cc; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #bar button { background: transparent; color: #fff; border: 1px solid #5a2340; border-radius: 6px; padding: 6px 12px; font-size: 14px; }
+  #bar button:hover { background: #4a1630; }
+  #bar .ttl { font-size: 14px; color: #c9b3bd; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #bar .ttl b { color: #fff; }
   #count { font-size: 14px; font-variant-numeric: tabular-nums; min-width: 64px; text-align: center; }
   #prog { position: fixed; left: 0; bottom: 56px; height: 3px; background: var(--accent); transition: width .25s; }
-  #toc { position: fixed; inset: 0; background: rgba(15,31,61,.6); display: none; align-items: center; justify-content: center; z-index: 10; }
+  #toc { position: fixed; inset: 0; background: rgba(41,6,26,.6); display: none; align-items: center; justify-content: center; z-index: 10; }
   #toc.on { display: flex; }
   #toc .p { background: #fff; border-radius: 12px; padding: 24px 28px; width: min(640px, 92vw); max-height: 86vh; overflow: auto; }
   #toc h3 { font-size: 14px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
@@ -224,7 +224,7 @@
     border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 14px; line-height: 1.25; padding: 4px 8px; color: var(--ink); z-index: 1; }
   button.fn:hover { border-color: var(--navy-2); }
   .fn.sel { border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); background: var(--panel); }
-  .fn.d { border: 1.5px solid var(--accent); background: var(--accent-soft); border-radius: 30px; font-weight: 700; color: #8a3d07; }
+  .fn.d { border: 1.5px solid var(--accent); background: var(--accent-soft); border-radius: 30px; font-weight: 700; color: #8f2e1f; }
   .fn.ok { background: var(--good-soft); border-color: #bfdcc9; color: var(--good); font-weight: 700; }
   .fn.side { height: 140px; border-style: dashed; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; gap: 4px; font-size: 12.5px; }
   .fn.side b { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
@@ -232,14 +232,30 @@
   .legend i { display: inline-block; width: 22px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; border: 1px solid var(--line); }
   .legend i.d { border: 1.5px solid var(--accent); background: var(--accent-soft); border-radius: 8px; }
   .legend i.ok { background: var(--good-soft); border-color: #bfdcc9; }
+  /* brand logo */
+  .flogo { display: inline-flex; align-items: center; gap: 7px; }
+  .flogo img { height: 17px; width: auto; display: block; }
+  .tlogo { height: 118px; width: auto; display: block; margin: 6px 0 4px -4px; }
+  .title-light .title-sub { color: var(--navy); margin-top: 26px; }
+  .title-light .title-line { color: var(--muted); }
+  .title-light .meta { border-top-color: var(--line); }
+  .title-light .meta > div { border-left-color: var(--line); }
+  .title-light .meta .k { color: var(--accent); }
+  .title-light .meta .v { color: var(--navy); }
+  .title-light .hint { color: var(--muted); }
+  .title-light .logos-hero { border: 1px solid var(--line); }
+  .closelogo { position: absolute; right: 72px; bottom: 92px; background: #fff; border-radius: 12px; padding: 14px 20px; }
+  .closelogo img { height: 58px; width: auto; display: block; }
+  .dark .flogo img { background: #fff; border-radius: 4px; padding: 2px 3px; height: 21px; }
 </style>
 </head>
 <body>
 <div id="stage"><div id="deck">
 <!-- 1 -->
-<section class="slide dark" data-title="Title">
+<section class="slide title-light" data-title="Title">
+  <div class="top"></div>
   <div class="sec">Wispr Hackathon &middot; Submission</div>
-  <h1>FormSaathi</h1>
+  <img class="tlogo" src="logos/formsaathi.png" alt="FormSaathi: With you through every form.">
   <p class="title-sub">No hands, no typing: fill any online form just by talking.</p>
   <p class="title-line">A voice-first Chrome extension that turns any web form into a spoken conversation. It asks one question at a time, explains what each field means, reads every answer back and fills the form &mdash; in Hindi, English and Hinglish.</p>
   <div class="meta">
@@ -248,9 +264,9 @@
     <div><div class="k">Languages</div><div class="v">Hindi, English, Hinglish (+6 next)</div></div>
     <div><div class="k">Works on</div><div class="v">Any website, no setup</div></div>
   </div>
-  <div class="logos-hero"><span class="x">Wispr Hackathon</span><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></div>
+  <div class="logos-hero"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></div>
   <div class="hint noprint">Navigate with &larr; &rarr; &middot; press T for contents</div>
-  <div class="foot"><span><b>FormSaathi</b></span><span class="pn"></span></div>
+  <div class="foot"><span class="flogo"><img src="logos/formsaathi-mark.png" alt=""><span><b>FormSaathi</b></span></span><span class="pn"></span></div>
 </section>
 
 <!-- 2 -->
@@ -268,7 +284,7 @@
     <button data-go="10"><div class="k"><small>4 &middot; Launch plan</small>Go where help is already given</div>
       <p>Pilot at Common Service Centres, rural bank correspondents and hospital help desks; then a free Chrome Web Store release in Hindi and English, Hindi video guides on YouTube and WhatsApp, and an open standard for websites.</p><span class="go">&rsaquo;</span></button>
   </div>
-  <div class="foot"><span><b>FormSaathi</b> &middot; At a glance</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
+  <div class="foot"><span class="flogo"><img src="logos/formsaathi-mark.png" alt=""><span><b>FormSaathi</b> &middot; At a glance</span></span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 3 -->
@@ -299,7 +315,7 @@
       <div class="node ok"><span>Correct form, submitted by the user</span></div>
     </div></div>
   <p class="src" style="margin-top:6px; font-size:13.5px">The cost today: fees to agents, private numbers handed to strangers, staff time spent typing for others, and benefits left unclaimed.</p>
-  <div class="foot"><span><b>FormSaathi</b> &middot; The problem</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
+  <div class="foot"><span class="flogo"><img src="logos/formsaathi-mark.png" alt=""><span><b>FormSaathi</b> &middot; The problem</span></span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 4 -->
@@ -309,7 +325,7 @@
   <h2 style="margin-bottom:10px">One conversation, from first question to submission</h2>
   <div class="fc" id="fc">
     <svg viewBox="0 0 1136 304" width="1136" height="304" aria-hidden="true">
-      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:#c2560b;stroke:none"/></marker></defs>
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:#cc4732;stroke:none"/></marker></defs>
       <path d="M150 60 H195" marker-end="url(#ah)"/>
       <path d="M347 60 H392" marker-end="url(#ah)"/>
       <path d="M544 60 H589" marker-end="url(#ah)"/>
@@ -339,7 +355,7 @@
   </div>
   <div class="legend"><span><i></i>Step</span><span><i class="d"></i>Decision</span><span><i class="ok"></i>Result</span><span class="noprint">Select a step to see the real dialogue.</span></div>
   <div class="dlg" id="dlg" style="margin-top:10px"></div>
-  <div class="foot"><span><b>FormSaathi</b> &middot; How voice solves it</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
+  <div class="foot"><span class="flogo"><img src="logos/formsaathi-mark.png" alt=""><span><b>FormSaathi</b> &middot; How voice solves it</span></span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 5 -->
@@ -379,7 +395,7 @@
       </div>
     </div>
   </div>
-  <div class="foot"><span><b>FormSaathi</b> &middot; Our users</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
+  <div class="foot"><span class="flogo"><img src="logos/formsaathi-mark.png" alt=""><span><b>FormSaathi</b> &middot; Our users</span></span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 6 -->
@@ -400,7 +416,7 @@
     <div class="box a"><h3>Speaking is faster than typing</h3><p>In a Stanford study, speech input on phones was about <b>3 times faster</b> than typing, with fewer errors. For a user who struggles with a keyboard, the gap is far larger.</p><p class="src" style="margin-top:4px">Ruan et al., Stanford University &amp; University of Washington, 2016</p></div>
     <div class="box a"><h3>A conversation, not a mic button</h3><p>Dictation fills one box. FormSaathi runs the whole form: it asks, explains, checks, applies the form's rules and fills each field, while the user stays in control.</p></div>
   </div>
-  <div class="foot"><span><b>FormSaathi</b> &middot; Why voice-first</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
+  <div class="foot"><span class="flogo"><img src="logos/formsaathi-mark.png" alt=""><span><b>FormSaathi</b> &middot; Why voice-first</span></span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 7 -->
@@ -424,7 +440,7 @@
     </tbody>
   </table>
   <div class="status" id="depStatus"><b>The voice flow itself needs no paid service.</b> Asking, understanding answers, reading back, filling and confirming all run in the browser. <span class="noprint">Select a service to simulate an outage.</span></div>
-  <div class="foot"><span><b>FormSaathi</b> &middot; What it depends on</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
+  <div class="foot"><span class="flogo"><img src="logos/formsaathi-mark.png" alt=""><span><b>FormSaathi</b> &middot; What it depends on</span></span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <section class="slide" data-title="3 · When something fails">
@@ -449,7 +465,7 @@
   <div class="chain"><div class="lbl">Speaking to the user<small>text-to-speech</small></div>
     <div class="flow"><div class="node pri"><span><b>Device voice</b></span></div><div class="ar w"><small>no voice installed</small>&rarr;</div>
       <div class="node ok"><span>Every line is also shown as text</span></div></div></div>
-  <div class="foot"><span><b>FormSaathi</b> &middot; When something fails</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
+  <div class="foot"><span class="flogo"><img src="logos/formsaathi-mark.png" alt=""><span><b>FormSaathi</b> &middot; When something fails</span></span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 8 -->
@@ -484,7 +500,7 @@
   </div>
   <div class="archinfo"><p id="archText"><b>One answer, end to end:</b> the user speaks &rarr; browser speech recognition &rarr; parsed locally &rarr; read back &rarr; user confirms &rarr; field filled. No server round trip per answer, so replies are fast.</p>
     <button class="play noprint" id="play">Play one answer</button></div>
-  <div class="foot"><span><b>FormSaathi</b> &middot; Architecture <span class="noprint">&middot; select a component for details</span></span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
+  <div class="foot"><span class="flogo"><img src="logos/formsaathi-mark.png" alt=""><span><b>FormSaathi</b> &middot; Architecture <span class="noprint">&middot; select a component for details</span></span></span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 9 -->
@@ -530,7 +546,7 @@
     <div class="node ok"><span>Better answers for every visitor</span></div>
   </div><div class="loopret"><span>more users bring more partners and websites</span></div></div>
   <p class="src" style="font-size:13.5px; margin-top:4px"><b>Business model:</b> free for individuals; a paid, hosted and branded version for banks, hospitals and portals.</p>
-  <div class="foot"><span><b>FormSaathi</b> &middot; Launch plan</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
+  <div class="foot"><span class="flogo"><img src="logos/formsaathi-mark.png" alt=""><span><b>FormSaathi</b> &middot; Launch plan</span></span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 10 -->
@@ -564,25 +580,26 @@
       </table>
     </div>
   </div>
-  <div class="foot"><span><b>FormSaathi</b> &middot; Measuring the launch</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
+  <div class="foot"><span class="flogo"><img src="logos/formsaathi-mark.png" alt=""><span><b>FormSaathi</b> &middot; Measuring the launch</span></span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 <!-- 11 -->
 <section class="slide dark" data-title="Summary">
+  <div class="closelogo"><img src="logos/formsaathi.png" alt="FormSaathi"></div>
   <div class="sec">Summary</div>
   <h2>Voice turns the hardest part of going online into a conversation</h2>
   <div class="g2" style="margin-top:8px">
     <div>
-      <h3 style="color:#ffb57a">Built and working today</h3>
-      <ul class="l" style="color:#dfe6f3">
+      <h3 style="color:#ff9f8a">Built and working today</h3>
+      <ul class="l" style="color:#f1e4e9">
         <li>Chrome extension, Node.js service and two demo websites (a bank and a hospital).</li>
         <li>Hindi, English and Hinglish, with voice commands and self-corrections.</li>
         <li>Runs with one command, <code>docker compose up</code>, and works without any API key.</li>
       </ul>
     </div>
     <div>
-      <h3 style="color:#ffb57a">What we need next</h3>
-      <ul class="l" style="color:#dfe6f3">
+      <h3 style="color:#ff9f8a">What we need next</h3>
+      <ul class="l" style="color:#f1e4e9">
         <li>Pilot partners: CSCs, rural banks, hospitals, colleges and NGOs.</li>
         <li>Real forms and real users in more Indian languages.</li>
         <li>Mentorship to run and publish the 30-user study.</li>
@@ -590,7 +607,7 @@
     </div>
   </div>
   <p style="font-size:30px; font-weight:800; margin-top:52px; color:#fff">FormSaathi: the conversation is the form.</p>
-  <div class="foot"><span><b>FormSaathi</b> &middot; Demo video: see the YouTube link in the submission</span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
+  <div class="foot"><span class="flogo"><img src="logos/formsaathi-mark.png" alt=""><span><b>FormSaathi</b> &middot; Demo video: see the YouTube link in the submission</span></span><span class="logos"><img src="logos/wispr-flow.svg" alt="Wispr Flow"><img src="logos/scaler.svg" alt="Scaler"></span><span class="pn"></span></div>
 </section>
 
 </div></div>
