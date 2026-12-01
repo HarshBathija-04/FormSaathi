@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open a Savings Account — Gramin Sahayak Bank</title>
 <link rel="icon" href="/favicon.png">
+<meta name="color-scheme" content="light">
 <meta name="description" content="Apply online to open a savings bank account with Gramin Sahayak Bank. Zero balance basic account available.">
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -20,29 +21,30 @@
   </div>
   <form id="sb1" class="card" action="/thanks" method="get" novalidate>
     <div class="row">
-      <div class="field full"><label for="fullName">Full name of applicant (as per ID proof) <span class="req">*</span></label>
+      <div class="field full"><label for="fullName">Full name of applicant (as per ID proof) <span class="req" aria-hidden="true">*</span></label>
         <input type="text" id="fullName" name="fullName" required autocomplete="name"></div>
-      <div class="field"><label for="fatherName">Father's / Spouse's name <span class="req">*</span></label>
-        <input type="text" id="fatherName" name="fatherName" required></div>
-      <div class="field"><label for="dob">Date of birth <span class="req">*</span></label>
-        <input type="date" id="dob" name="dob" required></div>
-      <div class="field"><label for="age">Age (completed years) <span class="req">*</span></label>
+      <div class="field"><label for="fatherName">Father's / Spouse's name <span class="req" aria-hidden="true">*</span></label>
+        <input type="text" id="fatherName" name="fatherName" required autocomplete="off"></div>
+      <div class="field"><label for="dob">Date of birth <span class="req" aria-hidden="true">*</span></label>
+        <input type="date" id="dob" name="dob" required autocomplete="bday"></div>
+      <div class="field"><label for="age">Age (completed years) <span class="req" aria-hidden="true">*</span></label>
         <input type="number" id="age" name="age" min="0" max="120" required></div>
-      <div class="field"><fieldset><legend>Gender <span class="req">*</span></legend>
+      <div class="field"><fieldset><legend>Gender <span class="req" aria-hidden="true">*</span></legend>
         <label class="opt"><input type="radio" name="gender" value="M" required> Male</label>
         <label class="opt"><input type="radio" name="gender" value="F"> Female</label>
         <label class="opt"><input type="radio" name="gender" value="T"> Transgender</label></fieldset></div>
-      <div class="field"><label for="mobile">Mobile number <span class="req">*</span></label>
-        <input type="tel" id="mobile" name="mobile" required aria-describedby="mobileHelp">
+      <div class="field"><label for="mobile">Mobile number <span class="req" aria-hidden="true">*</span></label>
+        <input type="tel" id="mobile" name="mobile" required autocomplete="tel-national" aria-describedby="mobileHelp">
         <small class="help" id="mobileHelp">10-digit number. SMS alerts and OTP will be sent here.</small></div>
-      <div class="field"><label for="aadhaar">Aadhaar number <span class="req">*</span></label>
-        <input type="text" id="aadhaar" name="aadhaar" inputmode="numeric" required>
-        <small class="help">12-digit UID. Used for e-KYC.</small></div>
-      <div class="field full"><label for="address">Permanent address <span class="req">*</span></label>
-        <textarea id="address" name="address" required placeholder="House no., village / street, post office, district, state"></textarea></div>
-      <div class="field"><label for="pincode">PIN code <span class="req">*</span></label>
-        <input type="text" id="pincode" name="pincode" inputmode="numeric" required></div>
-      <div class="field"><label for="occupation">Occupation <span class="req">*</span></label>
+      <div class="field"><label for="aadhaar">Aadhaar number <span class="req" aria-hidden="true">*</span></label>
+        <input type="text" id="aadhaar" name="aadhaar" inputmode="numeric" required autocomplete="off" maxlength="14" spellcheck="false" autocapitalize="none" aria-describedby="aadhaarHelp">
+        <small class="help" id="aadhaarHelp">12-digit UID. Used for e-KYC.</small></div>
+      <div class="field full"><label for="address">Permanent address <span class="req" aria-hidden="true">*</span></label>
+        <textarea id="address" name="address" required autocomplete="street-address" aria-describedby="addressHelp"></textarea>
+        <small class="help" id="addressHelp">House no., village / street, post office, district, state</small></div>
+      <div class="field"><label for="pincode">PIN code <span class="req" aria-hidden="true">*</span></label>
+        <input type="text" id="pincode" name="pincode" inputmode="numeric" required autocomplete="postal-code" maxlength="6" pattern="[0-9]{6}"></div>
+      <div class="field"><label for="occupation">Occupation <span class="req" aria-hidden="true">*</span></label>
         <select id="occupation" name="occupation" required>
           <option value="">-- Select --</option>
           <option value="farmer">Farmer / Agriculture</option>
@@ -55,7 +57,7 @@
         </select></div>
       <div class="field" id="employerWrap" hidden><label for="employer">Name of employer</label>
         <input type="text" id="employer" name="employer"></div>
-      <div class="field"><label for="income">Gross annual income <span class="req">*</span></label>
+      <div class="field"><label for="income">Gross annual income <span class="req" aria-hidden="true">*</span></label>
         <select id="income" name="income" required>
           <option value="">-- Select --</option>
           <option value="lt1">Below ₹1 lakh</option>
@@ -63,18 +65,18 @@
           <option value="5to10">₹5 lakh – ₹10 lakh</option>
           <option value="gt10">Above ₹10 lakh</option>
         </select></div>
-      <div class="field"><fieldset><legend>Type of account <span class="req">*</span></legend>
+      <div class="field"><fieldset><legend>Type of account <span class="req" aria-hidden="true">*</span></legend>
         <label class="opt"><input type="radio" name="accountType" value="bsbda" required> Basic Savings (BSBDA – zero balance)</label>
         <label class="opt"><input type="radio" name="accountType" value="regular"> Regular Savings</label></fieldset></div>
       <div class="field"><label for="guardian">Guardian name (for minors)</label>
         <input type="text" id="guardian" name="guardian"></div>
       <div class="field"><label for="nominee">Nominee name</label>
-        <input type="text" id="nominee" name="nominee">
-        <small class="help">Person who receives the money if something happens to you. Optional but recommended.</small></div>
+        <input type="text" id="nominee" name="nominee" aria-describedby="nomineeHelp">
+        <small class="help" id="nomineeHelp">Person who receives the money if something happens to you. Optional but recommended.</small></div>
       <div class="field"><label for="netbankingPassword">Create net-banking password</label>
         <input type="password" id="netbankingPassword" name="netbankingPassword" autocomplete="new-password"></div>
       <div class="field full"><label class="opt"><input type="checkbox" id="declare" name="declare" required>
-        I declare that the information given above is true and I agree to the bank's terms (KYC declaration). <span class="req">*</span></label></div>
+        I declare that the information given above is true and I agree to the bank's terms (KYC declaration). <span class="req" aria-hidden="true">*</span></label></div>
     </div>
     <p style="margin-top:22px"><button class="btn" type="submit">Submit application</button></p>
   </form>

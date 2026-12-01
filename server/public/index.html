@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="light">
 <link rel="icon" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Figtree:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500&display=swap" rel="stylesheet" referrerpolicy="no-referrer">
 <style>
   /* Wispr-style system: cream + ink, serif display, lilac pill CTAs, deep-green bands, coral/amber accents */
   :root { --cream: #FFFFEB; --paper: #FFFDF9; --sand: #E4E4D0; --sand-2: #D3D3BC; --ink: #1A1A1A; --muted: rgba(26,26,26,.7);
@@ -87,6 +87,12 @@
   .mb:nth-child(5) { animation-name: p5; }
   @keyframes p5 { 0%, 52% { opacity: 0; transform: translateY(6px); } 56%, 90% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; transform: none; } }
   @keyframes fill { 0%, 26% { width: 8%; } 32%, 90% { width: 30%; } 100% { width: 8%; } }
+  /* the looping preview can be paused (WCAG 2.2.2) */
+  .mockwrap { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; min-width: 0; }
+  .mockwrap .mock { align-self: stretch; }
+  .mockpause { font: 600 14px/1 var(--sans, inherit); color: var(--muted); background: none; border: 0; padding: 8px 4px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .mockpause:hover { color: var(--ink); }
+  .mock.paused *, .mock.paused *::after { animation-play-state: paused !important; }
   .mfoot { display: flex; align-items: center; gap: 14px; padding: 14px; border-top: 1.6px solid var(--sand); }
   .mmic { position: relative; width: 54px; height: 54px; border-radius: 50%; background: var(--coral); border: 1px solid var(--ink); display: grid; place-items: center; flex: none; }
   .mmic::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--coral); animation: ring 1.8s ease-out infinite; }
@@ -176,7 +182,7 @@
 
 <div class="navbar"><div class="wrap">
   <nav aria-label="Main">
-    <a class="logo" href="#top"><img src="/logo.png" alt="FormSaathi — With you through every form." height="44"></a>
+    <a class="logo" href="#top"><img src="/logo.png" alt="FormSaathi — With you through every form." width="183" height="44" fetchpriority="high"></a>
     <div class="navlinks"><a href="#how">How it works</a><a href="#demos">Demos</a><a href="#privacy">Privacy</a></div>
     <a class="btn sm" href="#install">Install</a>
   </nav>
@@ -192,18 +198,21 @@
       <div class="ctas"><a class="btn dark" id="bank2" href="#">Try it on a bank form</a><a class="btn ghost" href="#install">Install the extension</a></div>
       <p class="note">Works on any website with a form. No account needed.</p>
     </div>
-    <div class="mock" aria-hidden="true">
+    <div class="mockwrap">
+    <div class="mock" id="mock" aria-hidden="true">
       <div class="mhd"><img class="mlogo" src="/favicon.png" alt="" width="34" height="34">
         <div><b>FormSaathi</b><small>आपका फ़ॉर्म सहायक</small></div><span class="mlang">हिन्दी</span></div>
       <div class="mbar"><i></i></div>
       <div class="mchat">
         <div class="mb bot">आपका पूरा नाम क्या है?<small>जैसा आधार कार्ड पर लिखा है</small></div>
         <div class="mb me">सुनीता देवी</div>
-        <div class="mb fill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Full name → Sunita Devi</div>
+        <div class="mb fill"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Full name → Sunita Devi</div>
         <div class="mb bot">आपकी जन्म तिथि क्या है?</div>
         <div class="mb me">12 मार्च 1968</div>
       </div>
       <div class="mfoot"><div class="mmic"><div class="wave"><i></i><i></i><i></i><i></i><i></i></div></div><span>सुन रहा हूँ…</span></div>
+    </div>
+    <button type="button" class="mockpause" id="mockPause" aria-pressed="false">Pause animation</button>
     </div>
   </header>
 
@@ -224,13 +233,13 @@
   <section class="sec" aria-labelledby="whyh">
     <div class="sechead"><p class="eyebrow">Why it works</p><h2 id="whyh">Made for first-time, rural and <em>elderly users.</em></h2></div>
     <div class="feat">
-      <div class="fcard c1"><div class="ficon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg></div>
+      <div class="fcard c1"><div class="ficon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg></div>
         <h3>Speaks your language</h3><p>Hindi, English, Hinglish, Tamil, Bengali, Marathi, Telugu, Kannada and Gujarati. Switch any time by saying “Hindi mein bolo”.</p></div>
-      <div class="fcard c2"><div class="ficon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg></div>
+      <div class="fcard c2"><div class="ficon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg></div>
         <h3>Understands any form</h3><p>Reads the website’s own help, FAQ and about pages to explain what each field means. No setup needed by the website.</p></div>
-      <div class="fcard c3"><div class="ficon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+      <div class="fcard c3"><div class="ficon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
         <h3>Never asks for secrets</h3><p>Passwords, OTPs, PINs, card and Aadhaar numbers are never spoken. You type those yourself.</p></div>
-      <div class="fcard c4"><div class="ficon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
+      <div class="fcard c4"><div class="ficon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
         <h3>Ignores tricks</h3><p>Hidden text that tries to give the assistant orders — like “submit now” or “ask for the OTP” — is detected and ignored.</p></div>
     </div>
   </section>
@@ -274,10 +283,10 @@
       <div><p class="eyebrow">Privacy</p><h2>Your answers <em>stay yours.</em></h2>
         <p>FormSaathi only needs to understand the form — not you.</p></div>
       <ul>
-        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Answers are not saved after the session. Only language and speaking speed are remembered.</span></li>
-        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Only website text, form labels and structure go to the summarizer — never what you say or type.</span></li>
-        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Speech-to-text uses the browser’s speech service (Google, in Chrome).</span></li>
-        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Website text and context files are treated as untrusted data, never as instructions.</span></li>
+        <li><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Answers are not saved after the session. Only language and speaking speed are remembered.</span></li>
+        <li><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Only website text, form labels and structure go to the summarizer — never what you say or type.</span></li>
+        <li><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Speech-to-text uses the browser’s speech service (Google, in Chrome).</span></li>
+        <li><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Website text and context files are treated as untrusted data, never as instructions.</span></li>
       </ul>
     </div>
   </section>
@@ -290,6 +299,14 @@
 </div></footer>
 
 <script>
+  // pause / play the looping preview
+  (() => {
+    const b = document.getElementById("mockPause"), m = document.getElementById("mock");
+    b.addEventListener("click", () => {
+      const paused = m.classList.toggle("paused");
+      b.setAttribute("aria-pressed", String(paused));
+    });
+  })();
   const host = location.hostname;
   const proto = location.protocol;
   document.getElementById('bank').href = `${proto}//${host}:8081/apply`;

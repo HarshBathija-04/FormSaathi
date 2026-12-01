@@ -123,6 +123,11 @@ async function apiHandler(req, res) {
     }
   }
 
+  // the "try without installing" loader lives with the server, not inside the extension package
+  if (pathname === "/ext/demo-loader.js") {
+    req.url = "/demo-loader.js";
+    return serveStatic(req, res, path.join(here, "..", "public"));
+  }
   if (pathname.startsWith("/ext/")) {
     req.url = req.url.replace(/^\/ext/, "");
     return serveStatic(req, res, path.join(ROOT, "extension"));

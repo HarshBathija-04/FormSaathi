@@ -26,12 +26,18 @@
   }
 
   mountIfForm();
-  // Forms that appear later (single-page apps, multi-step forms)
-  let timer = null;
+  // Forms that appear later (single-page apps, multi-step forms). This runs on every page, so it
+  // is kept light: it checks at most 30 times, stops after 2 minutes, and skips hidden tabs.
+  let timer = null, checks = 0;
+  const started = Date.now();
   const mo = new MutationObserver(() => {
-    if (mounted) { mo.disconnect(); return; }
+    if (mounted || checks >= 30 || Date.now() - started > 120000) { mo.disconnect(); clearTimeout(timer); return; }
     clearTimeout(timer);
-    timer = setTimeout(mountIfForm, 700);
+    timer = setTimeout(() => {
+      if (document.hidden) return; // checked again on the next change once the tab is visible
+      checks++;
+      mountIfForm();
+    }, 700);
   });
   mo.observe(document.body || document.documentElement, { childList: true, subtree: true });
 

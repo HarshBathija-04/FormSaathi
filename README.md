@@ -75,7 +75,6 @@ extension/                      Chrome MV3 extension (plain JS, no build step)
   manifest.json
   background.js                 relays summarizer calls to the server (no page CORS)
   popup.html / popup.js         language, server URL, status
-  demo-loader.js                "try without installing" loader for demo pages
   content/
     core.js                     namespace, storage (language only), API bridge
     i18n.js                     9 languages, phrases, voice-command vocabulary
@@ -89,6 +88,7 @@ extension/                      Chrome MV3 extension (plain JS, no build step)
     main.js                     auto-detect forms, mount UI
 server/                         Node 20+, no framework
   src/server.js                 :8080 main screen + API, :8081 / :8082 demo sites
+  public/demo-loader.js         "try without installing" loader for demo pages (served at /ext/demo-loader.js)
   src/summarizer.js             Claude summarizer (optional) + built-in heuristic reader
   test/parser.test.js           unit tests for the parser (npm test)
 demo-sites/
