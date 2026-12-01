@@ -51,12 +51,20 @@
   const visible = (f) => S.isVisible(f.type === "radio" ? f.els[0] : f.el);
   const askable = (f) => !f.sensitive && visible(f) && conditionHolds(f);
 
+  // "Do you agree?" is only for a declaration or terms box. A box like "Sports" under "Hobbies"
+  // is asked as "Hobbies: Sports? Say yes or no."
+  function checkQuestion(f) {
+    const label = labelOf(f);
+    const consent = /agree|accept|declar|consent|terms|confirm|certify|undertak|सहमत|घोषणा|shart|sahmat/i.test(f.label) || label.length > 60;
+    if (consent) return T("askCheck", { label });
+    return f.group ? T("askCheckItem", { group: f.group, label }) : T("askCheckOne", { label });
+  }
   function questionFor(f) {
     const i = info(f);
     const opts = (f.options || []).slice(0, 8).map((o) => short(o.label)).join(", ");
     let q = i.question;
     if (!q) q = f.kind === "choice" ? T("askChoice", { label: labelOf(f), options: opts })
-      : f.kind === "check" ? T("askCheck", { label: labelOf(f) }) : T("askText", { label: labelOf(f) });
+      : f.kind === "check" ? checkQuestion(f) : T("askText", { label: labelOf(f) });
     else if (f.kind === "choice") q += " " + T("chooseOne", { options: opts });
     if (i.why) q += " " + T("why", { why: i.why });
     return q;
@@ -287,10 +295,14 @@
     st.pending = { f, r, prev: snapshot(f) };
     S.fill(f, r.value);
     st.mode = "confirm";
-    const spoken = f.kind === "check" ? (YESNO[st.lang] || YESNO.en)[r.value ? 0 : 1] : r.speak;
-    return prompt(T("confirm", { label: labelOf(f), value: spoken }));
+    return prompt(confirmLine(f, r));
   }
 
+  // "Sports: Yes. Is that right?" — a tick box is read back as yes / no, never as "✔"
+  function confirmLine(f, r) {
+    const spoken = f.kind === "check" ? (YESNO[st.lang] || YESNO.en)[r.value ? 0 : 1] : r.speak;
+    return T("confirm", { label: labelOf(f), value: spoken });
+  }
   function confirmReply(f, text, alts) {
     const rest = P.norm(text).replace(/[.]/g, " ").split(" ").filter((w) => w && !P.isYes(w) && !P.isNo(w) && !FILLER.has(w)).join(" ");
     if (rest.length > 1 && f.kind !== "check") {
@@ -298,7 +310,7 @@
       if (r.ok && r.value !== st.pending.r.value) { // self-correction: "nahi, 35 nahi, 53"
         st.pending.r = r;
         S.fill(f, r.value);
-        return prompt(T("confirm", { label: labelOf(f), value: r.speak }));
+        return prompt(confirmLine(f, r));
       }
     }
     if (P.isYes(text)) {
@@ -314,17 +326,17 @@
       if (f.kind === "name") return prompt(`${T("ok")} ${backLine(f)} ${T("spellHint")}`);
       return prompt(`${T("ok")} ${questionFor(f)}`);
     }
-    return prompt(`${T("didntHear")} ${T("confirm", { label: labelOf(f), value: st.pending.r.speak })}`);
+    return prompt(`${confirmLine(f, st.pending.r)} ${T("fillCheck")}`);
   }
 
   // Contextual validation: say what a valid answer looks like instead of a generic "didn't hear".
   const VALIDATION = { phone: "valPhone", pincode: "valPin", number: "valNumber", email: "valEmail", name: "valName", date: "unclearDate" };
   // What exactly was wrong with an answer, in the user's language: { title: "Incomplete answer", text: "I got only 9 digits…" }
-  const REASONS = new Set(["phoneShort", "phoneStart", "pinShort", "pinStart", "emailNoAt", "emailNoDomain", "ageRange"]);
+  const REASONS = new Set(["phoneShort", "phoneStart", "pinShort", "pinStart", "emailNoAt", "emailNoDomain", "ageRange", "nameIsEmail"]);
   function problemText(r, f) {
     if (!r || !REASONS.has(r.reason)) return null;
     const got = ["phone", "pincode"].includes(f.kind) ? P.spellDigits(r.got) : r.got;
-    return { title: T(/Short$/.test(r.reason) ? "incompleteTitle" : "wrongTitle"), text: T(r.reason, { ...r, got }) };
+    return { title: T(/Short$/.test(r.reason) ? "incompleteTitle" : "wrongTitle"), text: T(r.reason, { ...r, got, label: labelOf(f) }) };
   }
   function fail(reason, f, r) {
     st.fails++;
@@ -642,7 +654,7 @@
     const f = cur();
     if (st.mode === "sensitive" && f) return askSensitive(f, st.sensitiveBack);
     if (st.mode === "ask" && f) return ask(f);
-    if (st.mode === "confirm" && st.pending) return prompt(T("confirm", { label: labelOf(f), value: st.pending.r.speak }));
+    if (st.mode === "confirm" && st.pending) return prompt(confirmLine(f, st.pending.r));
     if (st.mode === "review") return goReview();
     if (st.mode === "askLang") return prompt(langQuestion());
     if (st.mode === "loading") return startSession(true); // paused while the site was being read

@@ -38,7 +38,11 @@
     }
     const wrap = el.closest("label");
     if (wrap && textOf(wrap)) return textOf(wrap);
+    const row = rowLabel(el);
+    if (row) return row;
     if (el.placeholder) return clean(el.placeholder);
+    // pick-from-list boxes often show their hint ("Select State") in a separate element
+    if (el.getAttribute("aria-describedby")) { const d = byIds(el.getAttribute("aria-describedby")); if (d && d.length < 60) return d; }
     if (el.title) return clean(el.title);
     // nearest preceding text in the same container
     const parent = el.parentElement;
@@ -47,6 +51,44 @@
       if (t && t.length < 80) return t;
     }
     return clean((el.name || el.id || "field").replace(/[_\-]+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2"));
+  }
+
+  // A label that isn't linked to its box but sits beside it in the same row — common in grid layouts:
+  // <div class="row"><div><label id="userEmail-label">Email</label></div><div><input id="userEmail"></div></div>
+  // Only used when that row holds this one box; a row with "First name" + "Last name" keeps the placeholders.
+  const CONTROLS = "input:not([type=hidden]):not([type=submit]):not([type=button]), select, textarea";
+  function rowLabel(el) {
+    if (el.id) {
+      const named = document.getElementById(`${el.id}-label`) || document.getElementById(`${el.id}Label`);
+      if (named && textOf(named)) return textOf(named);
+    }
+    let node = el.parentElement;
+    for (let depth = 0; node && depth < 7 && node !== document.body; depth++, node = node.parentElement) {
+      if (node.tagName === "FORM") break;
+      const labels = [...node.querySelectorAll("label")].filter((l) => !l.htmlFor && !l.querySelector(CONTROLS)
+        && (l.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
+      if (!labels.length) continue;
+      if ([...node.querySelectorAll(CONTROLS)].filter((c) => !c.disabled).length !== 1) return "";
+      return textOf(labels[labels.length - 1]);
+    }
+    return "";
+  }
+
+  // "Hobbies: ☐ Sports ☐ Reading ☐ Music" — the shared name of a set of checkboxes, if there is one
+  function checkGroup(el) {
+    let node = el.parentElement;
+    for (let depth = 0; node && depth < 5 && node.tagName !== "FORM"; depth++, node = node.parentElement) {
+      const boxes = node.querySelectorAll("input[type=checkbox]");
+      if (boxes.length < 2) continue;
+      const fsl = node.tagName === "FIELDSET" && node.querySelector("legend");
+      if (fsl) return textOf(fsl);
+      let t = textOf(node);
+      for (const b of boxes) t = t.replace(labelFor(b), "");
+      t = clean(t);
+      if (t && t.length < 60) return t;
+      if (node.parentElement && node.parentElement.querySelectorAll("input[type=checkbox]").length !== boxes.length) return "";
+    }
+    return "";
   }
 
   function helpFor(el) {
@@ -58,10 +100,13 @@
 
   function kindOf(f) {
     const s = `${f.label} ${f.name}`.toLowerCase();
+    // the box's id and placeholder also say what it is ("userEmail", "name@example.com")
+    const hints = `${f.el && f.el.id || ""} ${f.el && f.el.placeholder || ""} ${f.el && f.el.getAttribute("autocomplete") || ""}`.toLowerCase();
     if (f.type === "radio" || f.type === "select") return "choice";
     if (f.type === "checkbox") return "check";
     if (f.type === "date" || /date|dob|birth|tithi|तारीख/.test(s)) return "date";
-    if (f.type === "email" || /e-?mail/.test(s)) return "email";
+    if (f.type === "email" || /e-?mail/.test(s) || /e-?mail|\S@\S/.test(hints)) return "email";
+    if (f.type === "tel" || /\btel\b|mobile|phone/.test(hints)) return "phone";
     if (f.type === "tel" || /mobile|phone|contact (no|number)|whatsapp/.test(s)) return "phone";
     if (/pin\s?code|postal|zip/.test(s)) return "pincode";
     if (f.type === "number" || /\bage\b|\byears\b|amount|income|salary|count|number of/.test(s)) return "number";
@@ -105,19 +150,24 @@
         const els = el.name ? [...root.querySelectorAll(`input[type=radio][name="${CSS.escape(name)}"]`)] : [el];
         const fs = el.closest("fieldset");
         const legend = fs && fs.querySelector("legend");
-        const container = fs || el.closest(".field, .form-group, div") || el.parentElement;
+        let container = fs || el.parentElement;
+        while (!fs && container.parentElement && container !== root && !els.every((r) => container.contains(r))) container = container.parentElement;
         const options = els.map((r) => ({ el: r, value: r.value, label: labelFor(r) }));
         let label = legend ? textOf(legend) : el.getAttribute("aria-label") || (el.name ? "" : labelFor(el));
-        if (!label) {
-          const t = textOf(container);
-          label = options.reduce((acc, o) => acc.replace(o.label, ""), t).trim() || name;
+        // no legend: the group's question is the text around the options ("Gender  ○ Male ○ Female"),
+        // looking up to a few levels out from the options themselves
+        for (let box = container, depth = 0; !label && box && depth < 4 && box !== root.parentElement; box = box.parentElement, depth++) {
+          if (box.querySelectorAll("input[type=radio]").length > els.length + 0 && box !== container) break;
+          label = options.reduce((acc, o) => acc.replace(o.label, ""), textOf(box)).trim();
         }
+        if (!label) label = name;
         fields.push({ id: name, name, type, label: clean(label), el: els[0], els, options, container,
           required: els.some((r) => r.required), help: helpFor(els[0]) });
         continue;
       }
       const id = el.id || el.name || `fs-field-${++auto}`;
-      const f = { id, name: el.name || "", type, el, label: labelFor(el), required: el.required || el.getAttribute("aria-required") === "true",
+      const group = type === "checkbox" ? checkGroup(el) : "";
+      const f = { group, sample: el.value || "", id, name: el.name || "", type, el, label: labelFor(el), required: el.required || el.getAttribute("aria-required") === "true",
         help: helpFor(el), container: el.closest(".field, .form-group") || el.parentElement };
       if (type === "select") {
         f.options = [...el.options].filter((o) => o.value !== "" && !o.disabled).map((o) => ({ el: o, value: o.value, label: clean(o.textContent) }));
@@ -166,8 +216,48 @@
       return true;
     }
     if (f.type === "select") { setNative(f.el, value); return true; }
+    if (f.kind === "date" && f.type !== "date") value = dateLike(value, f.sample || f.el.placeholder);
     setNative(f.el, value == null ? "" : String(value));
+    if (isCombo(f.el)) pickOption(f, String(value));
     return true;
+  }
+
+  // A text date box shows its format in its current value or placeholder ("30 Nov 2026", "DD-MM-YYYY").
+  // The parser gives dd/mm/yyyy; write the same date the way this box expects.
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function dateLike(value, sample) {
+    const m = String(value || "").match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!m) return value;
+    const [, dd, mm, yyyy] = m, x = String(sample || "").trim();
+    if (/^\d{1,2} [A-Za-z]{3,} \d{4}$/.test(x)) return `${dd} ${MON[Number(mm) - 1]} ${yyyy}`;
+    if (/^(\d{4}|yyyy)-(\d{2}|mm)-(\d{2}|dd)$/i.test(x)) return `${yyyy}-${mm}-${dd}`;
+    if (/^(mm)[/-](dd)[/-](yyyy)$/i.test(x)) return `${mm}${x[2]}${dd}${x[2]}${yyyy}`;
+    if (/^(\d{2}|dd)-(\d{2}|mm)-(\d{4}|yyyy)$/i.test(x)) return `${dd}-${mm}-${yyyy}`;
+    if (/^(\d{2}|dd)\.(\d{2}|mm)\.(\d{4}|yyyy)$/i.test(x)) return `${dd}.${mm}.${yyyy}`;
+    return value;
+  }
+
+  // Type-and-pick boxes (role=combobox with a suggestion list): typing alone selects nothing, so after
+  // typing, choose the matching suggestion the way a person would — or press Enter on the first one.
+  const isCombo = (el) => el.getAttribute("role") === "combobox" && el.getAttribute("aria-autocomplete") === "list";
+  function pickOption(f, value) {
+    f.picked = "";
+    setTimeout(() => {
+      const owned = f.el.getAttribute("aria-controls") || f.el.getAttribute("aria-owns");
+      const scope = (owned && document.getElementById(owned)) || document;
+      const opts = [...scope.querySelectorAll("[role=option]")].filter((o) => !ownHost(o) && isVisible(o));
+      const want = value.toLowerCase();
+      const o = opts.find((x) => clean(x.textContent).toLowerCase() === want) || opts.find((x) => clean(x.textContent).toLowerCase().startsWith(want))
+        || opts.find((x) => clean(x.textContent).toLowerCase().includes(want));
+      if (o) {
+        f.picked = clean(o.textContent);
+        o.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+        o.click();
+      } else if (opts.length) {
+        f.picked = clean(opts[0].textContent);
+        f.el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true }));
+      }
+    }, 350);
   }
 
   function clear(f) {
@@ -181,13 +271,13 @@
     if (f.type === "checkbox") return f.el.checked ? "✔" : "";
     if (f.type === "select") { const o = f.el.selectedOptions[0]; return o && o.value ? clean(o.textContent) : ""; }
     if (f.sensitive) return f.el.value ? "••••" : "";
-    return f.el.value || "";
+    return f.el.value || f.picked || "";
   }
 
   function hasValue(f) {
     if (f.type === "radio") return f.els.some((r) => r.checked);
     if (f.type === "checkbox") return f.el.checked;
-    return Boolean(f.el.value);
+    return Boolean(f.el.value || f.picked);
   }
 
   let lastHL = null;

@@ -387,6 +387,34 @@
   };
   const usualName = (s) => s.split(" ").map((w) => NAME_SPELLING[w] || w).join(" ");
 
+  // ---------- email, as people say it ----------
+  // "pooja at the rate gmail dot com", "my email is pooja@gmail.com", "पूजा एट द रेट जीमेल डॉट कॉम",
+  // "p o o j a at gmail dot com" → "pooja@gmail.com". Words are matched whole, so the "at" inside
+  // "bharat" or the "dot" inside "dotty" stay as they are.
+  const EMAIL_DEV = { "एट": "at", "ऐट": "at", "द": "the", "दी": "the", "रेट": "rate", "डॉट": "dot", "डोट": "dot", "प्वाइंट": "dot",
+    "जीमेल": "gmail", "जी-मेल": "gmail", "याहू": "yahoo", "हॉटमेल": "hotmail", "हाटमेल": "hotmail", "आउटलुक": "outlook",
+    "रेडिफमेल": "rediffmail", "रेडिफ़मेल": "rediffmail", "आईक्लाउड": "icloud", "कॉम": "com", "काम": "com", "इन": "in", "को": "co",
+    "ओआरजी": "org", "नेट": "net", "अंडरस्कोर": "underscore", "डैश": "dash", "हाइफ़न": "hyphen", "हाइफन": "hyphen" };
+  const W = (words) => new RegExp(`(?<![a-z0-9])(?:${words})(?![a-z0-9])`, "g");
+  function spokenEmail(text) {
+    let s = norm(text).replace(/[ऀ-ॿ]+(?:-[ऀ-ॿ]+)?/g, (w) => EMAIL_DEV[w] || usualName(translit(w).toLowerCase())).toLowerCase();
+    s = s.replace(W("at the rate of|at the rate|at the red|at d rate|at da rate|at rate|at the right|at sign|at symbol|at"), " @ ")
+      .replace(W("dot|point|period"), " . ")
+      .replace(W("underscore|under score"), " _ ")
+      .replace(W("dash|hyphen"), " - ");
+    // drop a lead-in before the address ("my email is", "mera email id hai", "it's")
+    const at = s.indexOf("@");
+    if (at > 0) {
+      const before = s.slice(0, at).replace(/^.*\b(?:e-?mail(?: id| address)?|mail id|id)\s*(?:is|hai|h)?\s+/, "")
+        .replace(/^(?:it'?s|it is|this is|my|mera|meri|mail|is)\s+/, "");
+      s = before + s.slice(at);
+    }
+    s = s.replace(/\s+/g, "");
+    // "gmailcom" when the "dot" wasn't heard
+    s = s.replace(/@(gmail|yahoo|hotmail|outlook|rediffmail|icloud)(com|in|co\.in)$/, "@$1.$2");
+    return s;
+  }
+
   function extractOne(field, text) {
     const kind = field.kind;
     if (kind === "phone") {
@@ -425,16 +453,17 @@
       return { ok: true, value, display, speak: `${spellDigits(d.d)}, ${MONTH_EN[d.m - 1]}, ${spellDigits(d.y)}`, digits: true };
     }
     if (kind === "email") {
-      // whole words only: "bharat at gmail" must not turn the "at" inside "bharat" into "@"
-      const e = norm(text).replace(/\s*(?<![a-z0-9])(at the rate of|at the rate|at)(?![a-z0-9])\s*/g, "@")
-        .replace(/\s*(?:(?<![a-z0-9])dot(?![a-z0-9])|डॉट)\s*/g, ".").replace(/\s+/g, "");
+      const e = spokenEmail(text);
       const m = e.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/);
-      if (m) return { ok: true, value: m[0], display: m[0], speak: m[0].split("").join(" ") };
+      // read back the way people say it: "pooja at the rate gmail dot com" (digits one by one)
+      if (m) return { ok: true, value: m[0], display: m[0], speak: m[0].replace(/@/, " at the rate ").replace(/\./g, " dot ").replace(/_/g, " underscore ").replace(/\d+/g, (d) => ` ${spellDigits(d)} `).replace(/\s+/g, " ").trim() };
       if (e.length > 2 && !e.includes("@")) return { ok: false, reason: "emailNoAt", got: e.slice(0, 60) };
       if (/@/.test(e) && !/@[a-z0-9-]+\.[a-z]{2,}/.test(e)) return { ok: false, reason: "emailNoDomain", got: e.slice(0, 60) };
       return { ok: false };
     }
     if (kind === "name") {
+      // an email address is never a name ("Pooja at the rate gmail dot com")
+      if (/@|(?<![a-z])at the rate(?![a-z])|एट द रेट|(?<![a-z])(dot|डॉट) ?(com|in|कॉम)(?![a-z])|\.(com|in|org)\b|gmail|yahoo|hotmail/i.test(text)) return { ok: false, reason: "nameIsEmail" };
       const sp = joinSpelled(text);
       let s = stripFillers(sp.text);
       const parts = s.split(/(?:^|\s)(?:nahi|nahin|no|not|नहीं|नही)(?:\s|$)/).map((x) => x.trim()).filter(Boolean);

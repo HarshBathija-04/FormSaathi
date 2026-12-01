@@ -218,3 +218,25 @@ test("language choice: any of the 9 languages by name, in any script; unsupporte
   assert.equal(pick("മലയാളം").unsupported, "Malayalam");
   assert.deepEqual(pick("I don't know"), {});
 });
+
+test("email: 'at the rate' and other ways people say an address", () => {
+  const E = (t) => P.extract(F("email"), t).value;
+  assert.equal(E("Pooja at the rate gmail.com"), "pooja@gmail.com");
+  assert.equal(E("Pooja at the rate gmail dot com"), "pooja@gmail.com");
+  assert.equal(E("Pooja at the rate gmail com"), "pooja@gmail.com");
+  assert.equal(E("my email is pooja at the rate gmail dot com"), "pooja@gmail.com");
+  assert.equal(E("mera email id hai pooja at the rate gmail dot com"), "pooja@gmail.com");
+  assert.equal(E("p o o j a at gmail dot com"), "pooja@gmail.com");
+  assert.equal(E("pooja underscore jain at the rate yahoo dot co dot in"), "pooja_jain@yahoo.co.in");
+  assert.equal(E("पूजा एट द रेट जीमेल डॉट कॉम"), "pooja@gmail.com");
+  assert.equal(E("pooja dot jain at the red gmail dot com"), "pooja.jain@gmail.com");
+  assert.equal(E("bharat at gmail dot com"), "bharat@gmail.com");
+  assert.equal(P.extract(F("email"), "Pooja at the rate").reason, "emailNoDomain");
+});
+
+test("name: an email address is never taken as a name", () => {
+  for (const t of ["Pooja at the rate gmail.com", "Pooja at the rate", "pooja@gmail.com", "पूजा एट द रेट जीमेल डॉट कॉम"]) {
+    assert.equal(P.extract(F("name"), t).reason, "nameIsEmail", t);
+  }
+  assert.equal(P.extract(F("name"), "Bharat Kumar").value, "Bharat Kumar"); // "at" inside a name is fine
+});
