@@ -266,3 +266,10 @@ test("symbols: email, website and user name", () => {
   assert.equal(P.extract(F("url"), "hello there").reason, "urlBad");
   assert.equal(P.extract(F("username"), "my username is pooja underscore jain 99").value, "pooja_jain99");
 });
+
+test("yes/no: hedged replies are never a yes", () => {
+  assert.equal(P.isYes("hmm not yet, I want to think"), false);
+  assert.equal(P.isNo("abhi nahi, ruko"), true);
+  assert.equal(P.isNo("wait"), true);
+  assert.equal(P.isYes("haan ji, bilkul"), true);
+});

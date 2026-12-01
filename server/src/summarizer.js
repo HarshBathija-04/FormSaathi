@@ -40,7 +40,7 @@ async function getClient() {
   return clientPromise;
 }
 
-const LANG_NAMES = {
+export const LANG_NAMES = {
   en: "simple English",
   hi: "simple Hindi in Devanagari script",
   hinglish: "simple Hinglish (Hindi words written in Roman/English letters, like 'Aapka naam kya hai?')",

@@ -1,6 +1,7 @@
 // FormSaathi background service worker.
-// Relays summarizer calls to the FormSaathi server (avoids page CORS).
-// Payloads contain website text and form structure only — never the user's answers.
+// Relays calls to the FormSaathi server (avoids page CORS): the summarizer (website text and form
+// structure only) and the conversation helper (what the person said when FormSaathi couldn't tell
+// what they meant; long numbers masked, secret fields never sent).
 // Service workers stop when idle, so nothing is kept in variables: the server URL is read
 // from storage on every call.
 
@@ -11,13 +12,13 @@ async function apiBase() {
   return (apiUrl || DEFAULT_API).replace(/\/$/, "");
 }
 
-async function call(path, body) {
+async function call(path, body, timeout = 60000) {
   try {
     const res = await fetch((await apiBase()) + path, {
       method: body ? "POST" : "GET",
       headers: body ? { "Content-Type": "application/json" } : {},
       body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.timeout(timeout),
     });
     return await res.json();
   } catch (e) {
@@ -25,7 +26,11 @@ async function call(path, body) {
   }
 }
 
-const ROUTES = { summarize: (msg) => call("/api/summarize", msg.payload), health: () => call("/api/health") };
+const ROUTES = {
+  summarize: (msg) => call("/api/summarize", msg.payload),
+  converse: (msg) => call("/api/converse", msg.payload, 10000),
+  health: () => call("/api/health"),
+};
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   const route = ROUTES[msg?.type];

@@ -55,6 +55,8 @@ After changing `extension/`, commit it and run `cd server && npm run zip-extensi
 | "What does this mean?" / "Where do I find this?" / "Why?" | Gives a one-line explanation from the site file, the AI summary or the site's FAQ, then asks the same question again |
 | Skips what doesn't apply, never guesses | Fields hidden by the site and rules in the context file (e.g. guardian only if age < 18) are skipped, and it says why. If it isn't confident, it asks again. |
 | "Go back", "change my name", "Hindi mein bolo" | Voice navigation: it jumps to the field, scrolls there and updates it. Language can be switched by voice at any time. |
+| Talks like a person | Clear answers are understood instantly in the browser. Loose talk ("my surname, well, it's Jain"), questions ("why do you need my email?"), feelings ("I'm scared") and corrections ("wait, my last name is Sharma") go to the server's AI, which picks one safe action. |
+| Checks what's already filled | Answers already in the form are kept and named, and only the empty questions are asked. A site's defaults (today's date, a pre-ticked box) don't count as answers. |
 | Confirms everything | "Aapki umar 5 3 hai, sahi?" Numbers, dates and phone numbers are read back **digit by digit**. Self-corrections such as "nahi, 35 nahi, 53" are understood. |
 | Submits only after "yes" | At the end there is a spoken read-back and a summary screen with **Edit** on every answer. It submits only after a clear yes. |
 | Noise, silence, failures | Silence → it waits and gently repeats the question. Two failures → it offers typing or a helper. There is a listening indicator, Repeat, Pause and Stop, plus the raw transcript and a progress counter. |
@@ -69,7 +71,7 @@ After changing `extension/`, commit it and run `cd server && npm run zip-extensi
 ## Security, privacy and trust
 - **Website text and context files are untrusted data.** They are filtered for injected instructions, size-capped, schema-validated and only ever used as text. The summarizer prompt marks them as data, and its output is schema-checked. Website text can never trigger an action: only the user's own voice or clicks can.
 - **Secrets are never handled.** Passwords, OTPs, card, Aadhaar, ABHA, PAN and account numbers are detected locally and marked 🔒, and the user types them. A context file can **add** sensitive fields but can never remove one. Long digit strings are masked in the transcript.
-- **What the user says stays in the browser.** Answers are parsed locally (`extension/content/parser.js`). The summarizer only receives website text, form labels and structure, never what the user said or typed, and never field values.
+- **What the user says is understood locally first.** Clear answers are parsed in the browser (`extension/content/parser.js`). Only when FormSaathi can't tell what the person meant (loose talk, a question, a correction) does it send what they just said to `/api/converse`, with the current question, the form's question labels (never their values) and a few recent turns. Long numbers are masked in the browser, secret fields are never sent, and the server neither stores nor logs it. The AI can only pick one of a fixed set of actions, every value it returns is checked again in the browser, and submitting always needs the person's own clear "yes".
 - **Same website only.** The crawler reads pages from the form's own origin, ~10 pages at most.
 - **Nothing is stored after the session.** Answers live in memory only. Only the language and speaking-speed preferences are remembered.
 - Speech recognition uses the browser's Web Speech API. In Chrome this sends audio to Google's speech service, which is noted in the pitch deck as a dependency.
@@ -98,6 +100,7 @@ server/                         Node 20+, no framework
   src/server.js                 :8080 main screen + API, :8081 / :8082 demo sites
   public/demo-loader.js         "try without installing" loader for demo pages (served at /ext/demo-loader.js)
   src/summarizer.js             Claude summarizer (optional) + built-in heuristic reader
+  src/converse.js               AI that understands loose talk, questions and corrections (one safe action per turn)
   test/parser.test.js           unit tests for the parser (npm test)
 demo-sites/
   gramin-bank/                  with .well-known/formsaathi.json
@@ -109,6 +112,7 @@ docs/                           pitch deck (HTML + PDF), demo video script
 
 ### API
 - `GET /api/health` → `{ ok, llm, model, message }`
+- `POST /api/converse` → body: `{ lang, mode, form, purpose, field, fields[], history[], said }` → `{ action, value, field_id, reply }` (one of: answer, question, chat, skip, back, repeat, stop, go_to, yes, no, submit, unclear)
 - `POST /api/summarize` → body: `{ url, title, heading, description, lang, formText, pages[], fields[], contextFile }` (website data only) → `{ purpose, fields: { id: { question, explain, why, whereToFind } }, mode }`
 
 ### Context file spec: `/.well-known/formsaathi.json`

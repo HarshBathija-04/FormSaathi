@@ -153,7 +153,7 @@
   // Speaking and listening never overlap: every new prompt cancels the previous speech and recognition.
   async function prompt(text, { listen = true, silence = false, show = "", kind = "", title = "" } = {}) {
     const my = ++st.turn;
-    if (!silence) st.lastPrompt = text;
+    if (!silence) { st.lastPrompt = text; remember("assistant", text); }
     voice.abort();
     ui.quick(listen ? quickReplies() : []);
     ui.say(show || text, { kind, title });
@@ -193,6 +193,11 @@
     ui.setState("error", T(msg)); // text input stays available as the fallback
   }
 
+  const HELP = new Set(["explain", "where", "why", "fill", "need"]);
+  // Submitting can't be undone, so only a short, plain yes counts: "haan", "yes, submit it".
+  // "hmm", "not yet", "yes but wait", "I want to think" never submit.
+  const HEDGE = /\?|(?<![\p{L}])(hmm+|h+m+|but|wait|think|check|change|if|maybe|later|not|lekin|par|ruko|soch|sochna|badlo|शायद|लेकिन|रुको|सोच|बदलो)(?![\p{L}])/iu;
+  const clearYes = (text) => P.isYes(text) && !P.isNo(text) && !HEDGE.test(text) && P.norm(text).split(" ").length <= 6;
   // ---------- main dispatcher (speech or typed text) ----------
   function handle(text, alts = [], confidence = 1, shown = false) {
     if (st.mode === "sensitive") return undefined; // never read, show or keep anything during a sensitive field
@@ -208,9 +213,18 @@
       if (st.fails >= 3) return switchLang("hi", true); // still unclear after asking again: start in Hindi (it can be changed any time)
       return prompt(`मैं भाषा समझ नहीं पाया। I didn't catch the language. Please say its name, or tap one: ${all}.`);
     }
+    remember("person", text);
     const f = cur();
+    const asking = ["ask", "confirm"].includes(st.mode);
     const it = P.intent(text, { fields: st.fields.filter((g) => visible(g)), lang: st.lang, idle: ["idle", "askStart"].includes(st.mode),
-      current: ["ask", "confirm"].includes(st.mode) ? f : null, freeText: st.mode === "ask" && f && f.kind === "text" });
+      current: asking ? f : null, freeText: st.mode === "ask" && f && f.kind === "text" });
+    // "why do you need this?" about the current question: answered by the AI in the person's own
+    // words, with the website's explanation as its source (and as the fallback)
+    if (it && HELP.has(it.type) && asking && f && (!it.field || it.field === f)) return viaAI(f, text, () => command(it, f));
+    // "what is this form for?" before starting or while reviewing: about the whole form
+    if (it && HELP.has(it.type) && !it.field && ["askStart", "review"].includes(st.mode)) return viaAI(null, text, () => command(it, f));
+    // "change my name to Puja": the new value is said too, so go there and confirm it straight away
+    if (it && it.type === "change" && it.field && P.norm(text).split(" ").length > 4) return viaAI(asking ? f : null, text, () => command(it, f));
     if (it) return command(it, f);
 
     switch (st.mode) {
@@ -222,15 +236,17 @@
         return prompt(`${T("gotPurpose")} ${T("startPrompt")}`);
       case "askStart":
       case "idle":
+        if (st.mode === "askStart" && TALK.test(text)) return viaAI(null, text, () => (P.isNo(text) ? prompt(T("startPrompt")) : begin())); // "what is this form for?"
         if (P.isNo(text)) { st.mode = "idle"; return prompt(T("laterOk"), { listen: false }); }
         return begin();
       case "loading": st.early = text; return undefined; // answered during the greeting: used once the site is read
       case "ask": return answer(f, text, alts, confidence);
       case "confirm": return confirmReply(f, text, alts);
       case "review":
-        if (P.isYes(text)) return submitFlow();
-        if (P.isNo(text)) return prompt(T("notSubmitted"));
-        return prompt(`${T("didntHear")} ${T("submitAsk")}`);
+        if (clearYes(text)) return submitFlow();
+        // only a short "no" is just a no: "wait, my last name is Sharma, not Jain" is a correction
+        if (P.isNo(text) && P.norm(text).split(" ").length <= 4) return prompt(T("notSubmitted"));
+        return viaAI(null, text, () => prompt(`${T("didntHear")} ${T("submitAsk")}`)); // "change my gender to female"
       default:
         ui.setState("idle");
         return undefined;
@@ -289,7 +305,16 @@
       return prompt(T("typeOffer"), { kind: "lock" }); // looks like an ID/card number: not handled by voice
     }
     if (confidence > 0 && confidence < 0.35 && f.kind !== "choice") return fail();
+    // a free-text box takes anything, so a question or "I'm not sure" would be written in as the answer
+    if (f.kind === "text" && TALK.test(text)) return viaAI(f, text, () => accept(f, P.extract(f, text, alts)));
     const r = P.extract(f, text, alts);
+    // a clear problem (9-digit mobile…) is explained right away; anything else may just be said loosely
+    if (!r.ok) return REASONS.has(r.reason) ? fail(r.reason, f, r) : viaAI(f, text, () => fail(r.reason, f, r));
+    // "my surname, well, it is Jain" must not become the name "Surname Well It Is Jain"
+    if (f.kind === "name" && !r.spelled && LOOSE_NAME.test(r.value)) return viaAI(f, text, () => accept(f, r));
+    return accept(f, r);
+  }
+  function accept(f, r) {
     if (!r.ok) return fail(r.reason, f, r);
     st.fails = 0;
     st.pending = { f, r, prev: snapshot(f) };
@@ -326,7 +351,109 @@
       if (f.kind === "name") return prompt(`${T("ok")} ${backLine(f)} ${T("spellHint")}`);
       return prompt(`${T("ok")} ${questionFor(f)}`);
     }
-    return prompt(`${confirmLine(f, st.pending.r)} ${T("fillCheck")}`);
+    return viaAI(f, text, () => prompt(`${confirmLine(f, st.pending.r)} ${T("fillCheck")}`));
+  }
+
+  // ---------- AI understanding (FormSaathi server) ----------
+  // FormSaathi's own parser answers instantly when it is sure. When it isn't (loose talk, a question,
+  // a correction, "I'm scared"), what the person said goes to the server's AI with the current
+  // question, the form's question labels and a few recent turns. Long numbers are masked and secret
+  // fields never get here. The AI can only pick one action from a fixed list, and every value it
+  // returns is checked again here before it is written into the form.
+  const TALK = /\?|(?<![\p{L}])(kya|kyu|kyun|kyon|kaise|kaun|kahan|kidhar|what|why|how|which|where|should|samajh|pata nahi|nahi pata|don'?t know|not sure|confused|help|madad|scared|dar|क्या|क्यों|क्यूँ|कैसे|कहाँ|कौन|समझ|पता नहीं|मदद|डर)(?![\p{L}])/iu;
+  // words that are never part of a person's name: the answer was said loosely
+  const LOOSE_NAME = /(?<![\p{L}])(is|it|its|well|um+|uh+|so|the|and|but|my|your|surname|first|last|name|naam|actually|like|basically|ok|okay|hai|mera|meri|called|call|everyone|people|real|spelling|write|wait|sorry)(?![\p{L}])/iu;
+  let aiOff = false; // the server has no AI key: stop waiting on it
+  function remember(role, text) {
+    st.talk = st.talk || [];
+    st.talk.push({ role, text: maskSecrets(text).slice(0, 300) });
+    if (st.talk.length > 8) st.talk.shift();
+  }
+  async function askAI(f, text) {
+    if (aiOff || !FS.api.converse) return null;
+    const my = st.turn;
+    ui.setState("processing");
+    const i = f ? info(f) : {};
+    const payload = {
+      lang: st.lang, mode: st.mode, form: formName(),
+      purpose: String(st.ctx.purpose || st.ctx.summary?.purpose || st.ctx.contextFile?.purpose || "").slice(0, 300),
+      field: f && { id: f.id, label: labelOf(f), kind: f.kind, required: Boolean(f.required),
+        options: (f.options || []).slice(0, 30).map((o) => short(o.label)), explain: i.explain, why: i.why, where: i.where },
+      pending: st.mode === "confirm" && st.pending ? String(st.pending.r.display ?? "") : "",
+      // question labels and whether each is answered: never the answers themselves
+      fields: st.fields.filter((g) => visible(g) && (g.sensitive || conditionHolds(g))).slice(0, 60)
+        .map((g) => ({ id: g.id, label: labelOf(g), kind: g.sensitive ? "secret" : g.kind, done: S.hasValue(g) })),
+      history: (st.talk || []).slice(-7, -1),
+      said: maskSecrets(text).slice(0, 500),
+    };
+    const res = await Promise.race([FS.api.converse(payload), FS.sleep(9000).then(() => ({ error: "timeout" }))]);
+    if (my !== st.turn) return "stale"; // the person typed, tapped or stopped meanwhile
+    if (!res || res.error || !res.action) {
+      if (res?.error === "no-llm") aiOff = true;
+      return null;
+    }
+    return res;
+  }
+  // say a reply, then pick up exactly where the conversation was
+  function replyThenContinue(line, f) {
+    if (st.mode === "confirm" && st.pending) return prompt(`${line} ${confirmLine(f, st.pending.r)}`);
+    if (st.mode === "ask" && f) return prompt(`${line} ${backLine(f)}`);
+    if (st.mode === "review") return prompt(`${line} ${T("submitAsk")}`);
+    if (st.mode === "askStart") return prompt(`${line} ${T("startPrompt")}`);
+    return prompt(line);
+  }
+  // a value the AI heard for another question: go there and confirm it ("my email is actually …")
+  function answerElsewhere(g, value) {
+    if (st.pending) restorePending();
+    const back = st.mode === "review" ? "review" : st.idx;
+    ui.summary(null);
+    st.idx = st.fields.indexOf(g);
+    st.editReturn = back;
+    st.mode = "ask";
+    S.highlight(g);
+    return accept(g, P.extract(g, value));
+  }
+  async function viaAI(f, text, fallback) {
+    const ai = await askAI(f, text);
+    if (ai === "stale") return undefined;
+    if (!ai) return fallback();
+    const g = ai.field_id ? fieldById(ai.field_id) : null;
+    const inField = ["ask", "confirm"].includes(st.mode) && f;
+    switch (ai.action) {
+      case "answer":
+        if (!inField || !ai.value) return fallback();
+        if (g && g !== f && !g.sensitive && visible(g)) return answerElsewhere(g, ai.value);
+        if (st.mode === "confirm" && st.pending) { // "no no, it's Poonam"
+          const r = P.extract(f, ai.value);
+          if (!r.ok) return fail(r.reason, f, r);
+          st.pending.r = r;
+          S.fill(f, r.value);
+          return prompt(confirmLine(f, r));
+        }
+        return accept(f, P.extract(f, ai.value));
+      case "question": case "chat":
+        return ai.reply ? replyThenContinue(ai.reply, f) : fallback();
+      case "skip": return command({ type: "skip" }, f);
+      case "back": return goBack();
+      case "repeat": return repeat();
+      case "stop": return stop();
+      case "go_to":
+        if (!g || !visible(g)) return fallback();
+        if (ai.value && !g.sensitive) return answerElsewhere(g, ai.value);
+        return command({ type: "change", field: g }, f);
+      case "yes":
+        if (st.mode === "confirm" && f) return confirmReply(f, YESNO.en[0]);
+        if (st.mode === "review") return prompt(T("submitAsk")); // submitting needs the person's own clear "yes"
+        if (st.mode === "askStart") return begin();
+        return fallback();
+      case "no":
+        if (st.mode === "confirm" && f) return confirmReply(f, YESNO.en[1]);
+        if (st.mode === "review") return prompt(T("notSubmitted"));
+        if (st.mode === "askStart") { st.mode = "idle"; return prompt(T("laterOk"), { listen: false }); }
+        return fallback();
+      case "submit": return st.mode === "review" ? prompt(T("submitAsk")) : goReview();
+      default: return fallback();
+    }
   }
 
   // Contextual validation: say what a valid answer looks like instead of a generic "didn't hear".
@@ -379,6 +506,7 @@
     while (st.idx < st.fields.length) {
       const f = cur();
       if (!visible(f)) { st.answers.set(f.id, { status: "na" }); st.idx++; continue; }
+      if (st.answers.get(f.id)?.status === "prefilled" && S.hasValue(f)) { st.idx++; continue; } // already answered on the page
       if (!f.sensitive && !conditionHolds(f)) {
         st.answers.set(f.id, { status: "na" });
         const why = info(f).why;
@@ -689,12 +817,38 @@
     ui.say(T("stopped"));
   }
 
+  // Answers already in the form (typed earlier, or filled in by the browser) are kept, not asked again.
+  // A site's own defaults don't count: today's date in a date box, a pre-ticked box, the first
+  // "Select…" option of a list.
+  function alreadyFilled(f) {
+    if (!visible(f) || !(f.sensitive || conditionHolds(f)) || !S.hasValue(f)) return false;
+    if (f.type === "radio") return f.els.some((r) => r.checked && !r.defaultChecked);
+    if (f.type === "checkbox") return f.el.checked && !f.el.defaultChecked;
+    if (f.el.tagName === "SELECT") {
+      const o = f.el.selectedOptions[0];
+      return Boolean(o) && !o.defaultSelected && o.value !== "" && !/^\s*(-+|select|choose|please|chun|चुन)/i.test(o.text);
+    }
+    if (f.kind === "date") {
+      const v = f.el.value, now = new Date();
+      const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+      const d = iso ? { y: +iso[1], m: +iso[2], d: +iso[3] } : P.parseDate(v);
+      if (d && d.d === now.getDate() && d.m === now.getMonth() + 1 && d.y === now.getFullYear()) return false;
+    }
+    return true;
+  }
+
   function begin() {
     st.idx = 0;
     st.history = [];
     st.answers.clear();
     st.editReturn = null;
-    return askCurrent();
+    const done = st.fields.filter(alreadyFilled);
+    if (!done.length) return askCurrent();
+    for (const f of done) st.answers.set(f.id, { status: "prefilled" });
+    const left = st.fields.filter((f) => visible(f) && (f.sensitive || conditionHolds(f)) && !done.includes(f));
+    if (!left.length) return prompt(T("prefilledAll"), { listen: false }).then((ok) => ok && goReview());
+    const names = done.slice(0, 4).map((f) => short(labelOf(f))).join(", ") + (done.length > 4 ? ` ${T("andMore", { n: done.length - 4 })}` : "");
+    return prompt(T(done.length === 1 ? "prefilledOne" : "prefilledSome", { n: done.length, names }), { listen: false }).then((ok) => ok && askCurrent());
   }
 
   async function startSession(skipLangCheck = false) {

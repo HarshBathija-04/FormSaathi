@@ -27,7 +27,7 @@ How to use it:
 3. Answer each question by speaking, tapping a choice, or typing.
 4. Check your answers, then submit.
 
-Privacy: your answers are written into the form on the page and nowhere else. They are not stored or sent to FormSaathi's server. FormSaathi never asks for passwords, OTPs, card or Aadhaar numbers: it tells you to type those into the form yourself, and does not listen to them. To explain the form, it sends only the page's own text and the form's question labels to the FormSaathi server.
+Privacy: your answers are written into the form on the page and are not stored. When FormSaathi doesn't understand what you said, it sends just those words to its server's AI to understand them (long numbers hidden, never secret fields), and they are not saved. FormSaathi never asks for passwords, OTPs, card or Aadhaar numbers: it tells you to type those into the form yourself, and does not listen to them. To explain the form, it sends only the page's own text and the form's question labels to the FormSaathi server.
 
 Help and feedback: TODO support URL or email.
 
@@ -74,7 +74,7 @@ English (the assistant itself speaks 9 Indian languages)
 
 | Data Type | Collected? | Transmitted Off-Device? | Purpose | Shared with Third Parties? |
 |-----------|-----------|------------------------|---------|---------------------------|
-| Personally identifiable info | No | No — answers are written into the page's own form only | — | No |
+| Personally identifiable info | Only when FormSaathi can't understand a spoken answer: those words (long numbers masked) | Yes, to the FormSaathi server, not stored or logged | Understanding what the person meant | The AI provider the server uses (Groq) |
 | Health info | No | No | — | No |
 | Financial info | No | No | — | No |
 | Authentication info | No — passwords, OTPs, PINs and ID numbers are never asked for or listened to | No | — | No |

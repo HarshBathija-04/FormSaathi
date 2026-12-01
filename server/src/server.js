@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { summarize, llmConfigured, modelName } from "./summarizer.js";
 import { scrapeSite, scraperConfigured } from "./scraper.js";
+import { converse } from "./converse.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, "..", "..");
@@ -87,7 +88,9 @@ const CORS = {
 // Each call can spend AI and Scrapingdog credits, so one address gets a limited number per minute.
 const SUMMARIZE_PER_MIN = Number(process.env.SUMMARIZE_PER_MIN || 30);
 const hits = new Map();
-setInterval(() => hits.clear(), 60_000).unref();
+const CONVERSE_PER_MIN = Number(process.env.CONVERSE_PER_MIN || 90);
+const talkHits = new Map();
+setInterval(() => { hits.clear(); talkHits.clear(); }, 60_000).unref();
 
 async function apiHandler(req, res) {
   const { pathname } = new URL(req.url, "http://x");
@@ -101,6 +104,21 @@ async function apiHandler(req, res) {
       scraper: scraperConfigured(),
       message: llmConfigured() ? "AI summarizer ready" : "API key not set — using built-in form reader (voice flow still works)",
     }), MIME[".json"], CORS);
+  }
+
+  // What the person said, when the extension can't tell what they meant. Not stored or logged.
+  if (pathname === "/api/converse" && req.method === "POST") {
+    const ip = req.socket.remoteAddress || "";
+    const n = (talkHits.get(ip) || 0) + 1;
+    talkHits.set(ip, n);
+    if (n > CONVERSE_PER_MIN) return send(res, 429, JSON.stringify({ error: "Too many requests, try again in a minute" }), MIME[".json"], CORS);
+    try {
+      const out = await converse(await readJson(req));
+      return send(res, 200, JSON.stringify(out), MIME[".json"], CORS);
+    } catch (err) {
+      console.error("[converse] failed:", /^Groq \d/.test(err?.message) ? err.message : err?.name || "error"); // status only, never what was said
+      return send(res, 200, JSON.stringify({ error: "ai-failed" }), MIME[".json"], CORS);
+    }
   }
 
   if (pathname === "/api/summarize" && req.method === "POST") {

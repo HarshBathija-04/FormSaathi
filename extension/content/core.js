@@ -46,9 +46,12 @@
   }
 
   FS.api = {
-    // Sends ONLY website text + form structure. Never user speech or typed answers.
+    // Website text + form structure only. Never what the person said or typed.
     summarize: (payload) => (isExtension ? viaBackground("summarize", payload) : direct("/api/summarize", payload)),
     health: () => (isExtension ? viaBackground("health") : direct("/api/health")),
+    // What the person just said, when FormSaathi can't tell what they meant (long numbers masked,
+    // secret fields never sent), plus question labels and a few recent turns. Not stored by the server.
+    converse: (payload) => (isExtension ? viaBackground("converse", payload) : direct("/api/converse", payload)),
   };
 
   FS.sleep = (ms) => new Promise((r) => setTimeout(r, ms));
