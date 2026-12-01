@@ -480,9 +480,20 @@
     ["hinglish", /hinglish|हिंग्लिश/i],
     ["hi", /hindi|हिंदी|हिन्दी/i],
     ["en", /english|angrezi|अंग्रेज़ी|अंग्रेजी|इंग्लिश/i],
-    ["ta", /tamil|तमिल|தமிழ்/i], ["bn", /bengali|bangla|बंगाली|বাংলা/i], ["mr", /marathi|मराठी/i],
-    ["te", /telugu|तेलुगु|తెలుగు/i], ["kn", /kannada|कन्नड़|ಕನ್ನಡ/i], ["gu", /gujarati|गुजराती|ગુજરાતી/i],
+    ["ta", /tamil|tamizh|thamizh|तमिल|தமிழ்/i], ["bn", /bengali|bangla|bangali|बंगाली|बांग्ला|बंगला|বাংলা/i], ["mr", /marathi|मराठी/i],
+    ["te", /telugu|telgu|तेलुगु|तेलगु|తెలుగు/i], ["kn", /kannada|kannad|कन्नड़|कन्नड|ಕನ್ನಡ/i], ["gu", /gujarati|gujrati|गुजराती|ગુજરાતી/i],
   ];
+  // Languages people may ask for that FormSaathi cannot speak yet — so it can say so instead of guessing.
+  const UNSUPPORTED = [
+    ["Punjabi", /punjabi|panjabi|पंजाबी|ਪੰਜਾਬੀ/i], ["Malayalam", /malayalam|मलयालम|മലയാളം/i], ["Odia", /odia|oriya|उड़िया|ओड़िया|ଓଡ଼ିଆ/i],
+    ["Urdu", /urdu|उर्दू|اردو/i], ["Assamese", /assamese|असमिया|অসমীয়া/i], ["Bhojpuri", /bhojpuri|भोजपुरी/i],
+  ];
+  // The answer to "which language?" — just the name is enough here ("Tamil", "तमिल", "தமிழ்").
+  function pickLang(text) {
+    for (const [code, re] of LANG_WORDS) if (re.test(text)) return { code };
+    for (const [name, re] of UNSUPPORTED) if (re.test(text)) return { unsupported: name };
+    return null;
+  }
   const LANG_VERB = /(mein|me|main|में|in|language|bhasha|भाषा)\s*(bolo|boliye|baat|speak|talk|बोलो|बोलिए|बात|karo|करो)|(speak|talk|switch to|change to|change language)/i;
 
   function detectLangSwitch(text) {
@@ -491,5 +502,5 @@
     return null;
   }
 
-  FS.i18n = { LANGS, t, friendlyLabel, V, CMD, detectLangSwitch };
+  FS.i18n = { LANGS, t, friendlyLabel, V, CMD, detectLangSwitch, pickLang };
 })();

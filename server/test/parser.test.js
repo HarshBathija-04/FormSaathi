@@ -207,3 +207,14 @@ test("'likh do' / 'bhar do' is a verb, not the number 2", () => {
   // a real "do" (2) still counts
   assert.equal(P.extract(F("phone"), "nau aath saat chhe paanch chaar teen do ek shunya").value, "9876543210");
 });
+
+test("language choice: any of the 9 languages by name, in any script; unsupported ones are named", () => {
+  const pick = (t) => ctx.FS.i18n.pickLang(t) || {};
+  const cases = { "Tamil": "ta", "तमिल": "ta", "தமிழ்": "ta", "tamizh": "ta", "Bangla": "bn", "बांग्ला": "bn", "মরাঠি": undefined,
+    "Marathi": "mr", "मराठी": "mr", "telugu": "te", "తెలుగు": "te", "kannada": "kn", "ಕನ್ನಡ": "kn", "gujarati": "gu", "ગુજરાતી": "gu",
+    "Hindi": "hi", "हिन्दी": "hi", "English": "en", "angrezi": "en", "Hinglish": "hinglish", "mujhe tamil mein baat karni hai": "ta" };
+  for (const [t, code] of Object.entries(cases)) assert.equal(pick(t).code, code, t);
+  assert.equal(pick("Punjabi").unsupported, "Punjabi");
+  assert.equal(pick("മലയാളം").unsupported, "Malayalam");
+  assert.deepEqual(pick("I don't know"), {});
+});

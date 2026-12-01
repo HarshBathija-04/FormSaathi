@@ -122,7 +122,8 @@
     const yes = { label: y, value: y, kind: "primary", icon: "check" }, no = { label: n, value: n, kind: "secondary", icon: "x" };
     const f = cur();
     switch (st.mode) {
-      case "askLang": return ["hi", "en", "hinglish"].map((k) => ({ label: LANGS[k].name, value: LANGS[k].en, kind: "secondary" }));
+      // every language FormSaathi speaks, each written in its own script
+      case "askLang": return Object.keys(LANGS).map((k) => ({ label: LANGS[k].name, value: LANGS[k].en, kind: "secondary" }));
       case "askStart": return [{ label: T("yesStart"), value: "yes", kind: "primary", icon: "check" }, { label: T("notNow"), value: n, kind: "secondary" }];
       case "confirm": return [yes, no];
       // the review card already carries the one green Submit button; avoid a duplicate here
@@ -189,10 +190,15 @@
     if (st.mode === "sensitive") return undefined; // never read, show or keep anything during a sensitive field
     if (!shown) ui.heard(maskSecrets(text)); // a reply kept from the greeting is already on screen
     if (st.mode === "askLang") {
-      const code = detectLangSwitch(`${text} mein bolo`);
-      if (code) return switchLang(code, true);
+      const pick = FS.i18n.pickLang(text);
+      if (pick?.code) return switchLang(pick.code, true);
+      const all = Object.values(LANGS).map((l) => l.en).join(", ");
+      if (pick?.unsupported) {
+        return prompt(`माफ़ कीजिए, मैं अभी ${pick.unsupported} नहीं बोल पाता। Sorry, I can't speak ${pick.unsupported} yet. I can speak: ${all}. Which one would you like?`);
+      }
       st.fails++;
-      return st.fails >= 2 ? switchLang("hi", true) : prompt(langQuestion());
+      if (st.fails >= 3) return switchLang("hi", true); // still unclear after asking again: start in Hindi (it can be changed any time)
+      return prompt(`मैं भाषा समझ नहीं पाया। I didn't catch the language. Please say its name, or tap one: ${all}.`);
     }
     const f = cur();
     const it = P.intent(text, { fields: st.fields.filter((g) => visible(g)), lang: st.lang, idle: ["idle", "askStart"].includes(st.mode),
@@ -612,8 +618,9 @@
     ui.badges(order);
   }
 
+  // An open question: people name whatever language they're comfortable in. All 9 are offered as buttons.
   function langQuestion() {
-    return "नमस्ते! किस भाषा में बात करें — हिन्दी, English, या Hinglish? Which language: Hindi, English or Hinglish?";
+    return "नमस्ते! आप किस भाषा में बात करना चाहेंगे? Namaste! Which language would you like to use? Just say its name.";
   }
 
   async function switchLang(code, fromChooser = false) {
