@@ -185,9 +185,9 @@
   }
 
   // ---------- main dispatcher (speech or typed text) ----------
-  function handle(text, alts = [], confidence = 1) {
+  function handle(text, alts = [], confidence = 1, shown = false) {
     if (st.mode === "sensitive") return undefined; // never read, show or keep anything during a sensitive field
-    ui.heard(maskSecrets(text));
+    if (!shown) ui.heard(maskSecrets(text)); // a reply kept from the greeting is already on screen
     if (st.mode === "askLang") {
       const code = detectLangSwitch(`${text} mein bolo`);
       if (code) return switchLang(code, true);
@@ -210,6 +210,7 @@
       case "idle":
         if (P.isNo(text)) { st.mode = "idle"; return prompt(T("laterOk"), { listen: false }); }
         return begin();
+      case "loading": st.early = text; return undefined; // answered during the greeting: used once the site is read
       case "ask": return answer(f, text, alts, confidence);
       case "confirm": return confirmReply(f, text, alts);
       case "review":
@@ -456,8 +457,13 @@
     const el = f.type === "radio" ? f.els[0] : f.el;
     if (st.sensitiveOff) st.sensitiveOff();
     const onChange = () => { if (st.mode === "sensitive" && cur() === f && S.hasValue(f)) leaveSensitive(); };
-    // a field with a fixed length (OTP, PIN) is complete as soon as the last digit is typed
-    const onInput = () => { const max = Number(el.maxLength); if (max > 0 && String(el.value || "").length >= max) onChange(); };
+    // a field with a fixed length (OTP, PIN) is complete as soon as the last digit is typed;
+    // Aadhaar is always 12 digits even when the site sets no maxlength (spaces between groups are fine)
+    const aadhaar = /aadhaa?r|आधार|\buid\b/i.test(`${f.label} ${f.name || ""}`);
+    const onInput = () => {
+      const max = Number(el.maxLength), v = String(el.value || "");
+      if ((max > 0 && v.length >= max) || (aadhaar && v.replace(/\D/g, "").length === 12)) onChange();
+    };
     el.addEventListener("change", onChange);
     el.addEventListener("input", onInput);
     st.sensitiveOff = () => { el.removeEventListener("change", onChange); el.removeEventListener("input", onInput); st.sensitiveOff = null; };
@@ -627,6 +633,7 @@
     if (st.mode === "confirm" && st.pending) return prompt(T("confirm", { label: labelOf(f), value: st.pending.r.speak }));
     if (st.mode === "review") return goReview();
     if (st.mode === "askLang") return prompt(langQuestion());
+    if (st.mode === "loading") return startSession(true); // paused while the site was being read
     return prompt(st.lastPrompt || T("startPrompt"));
   }
 
@@ -646,6 +653,7 @@
     if (st.pending) restorePending();
     S.unhighlight();
     st.answers.clear(); // nothing kept
+    st.early = null;
     st.mode = "idle";
     st.history = [];
     ui.summary(null);
@@ -666,7 +674,11 @@
   }
 
   async function startSession(skipLangCheck = false) {
-    const my = ++st.turn;
+    ++st.turn;
+    // A reply typed or spoken during the greeting bumps st.turn but must not end the session;
+    // only stop, close or a newer startSession may (they change the mode or the session number).
+    const mine = (st.session = (st.session || 0) + 1);
+    st.early = null;
     ui.open();
     ui.summary(null);
     ui.note("");
@@ -715,11 +727,14 @@
       await Promise.race([gathered, FS.sleep(9000)]);
     }
     await greet;
-    if (my !== st.turn) return;
+    if (mine !== st.session || st.mode !== "loading" || st.paused) return;
     if (!st.ctx.sources.size) { st.ctx.sources.add("builtin"); refreshBadges(); }
     const purpose = st.ctx.purpose || st.ctx.summary?.purpose || st.ctx.contextFile?.purpose || "";
-    if (!purpose && !name) { st.mode = "askPurpose"; return prompt(T("askPurpose")); }
+    const early = st.early;
+    st.early = null;
+    if (!purpose && !name) { st.mode = "askPurpose"; return early ? handle(early, [], 1, true) : prompt(T("askPurpose")); }
     st.mode = "askStart";
+    if (early) return handle(early, [], 1, true); // "haan, form bharna hai" said during the greeting starts the questions
     // One short purpose sentence (skipped when it only repeats the form's name), then the question.
     const first = String(purpose).split(/(?<=[.!?।])\s/)[0].trim();
     const same = (a, b) => a.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "").includes(b.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""));
