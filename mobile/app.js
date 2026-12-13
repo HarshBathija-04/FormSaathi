@@ -30,3 +30,21 @@ function startAssistant() {
   document.body.appendChild(s);
 }
 startAssistant();
+
+// Pages without a form still get the floating FormSaathi mic, so it is always one tap away:
+// tapping it offers the forms (on form pages the assistant's own mic takes this place).
+if (!document.querySelector("form") && !KIOSK && !/\/scan$/.test(location.pathname)) {
+  const css = document.createElement("style");
+  css.textContent = `.fs-bub{position:fixed;right:16px;bottom:16px;width:64px;height:64px;border-radius:50%;border:1px solid #1A1A1A;background:#FFFDF9;color:#1A1A1A;display:grid;place-items:center;box-shadow:0 4px 12px rgba(26,26,26,.25);z-index:9;cursor:pointer}
+  .fs-sheet{position:fixed;right:16px;bottom:92px;width:280px;max-width:calc(100vw - 32px);background:#FFFDF9;border:1px solid #1A1A1A;border-radius:18px;padding:8px;box-shadow:0 8px 24px rgba(26,26,26,.18);z-index:9}
+  .fs-sheet a{display:flex;gap:10px;align-items:center;min-height:48px;padding:0 12px;border-radius:12px;color:#1A1A1A;text-decoration:none;font-weight:600}
+  .fs-sheet a:hover{background:#F0D7FF}`;
+  document.head.appendChild(css);
+  const sheet = Object.assign(document.createElement("nav"), { className: "fs-sheet", hidden: true, ariaLabel: "Fill a form" });
+  sheet.innerHTML = '<a href="/app/scan">📷 Scan a paper form</a><a href="/app/bank">🏦 Open a bank account</a><a href="/app/hospital">🏥 Hospital registration</a>';
+  const bub = Object.assign(document.createElement("button"), { className: "fs-bub", ariaLabel: "FormSaathi: fill a form by voice" });
+  bub.setAttribute("aria-expanded", "false");
+  bub.innerHTML = '<img src="/favicon.png" alt="" width="38" height="38" style="display:block">'; // the FormSaathi favicon mark
+  bub.onclick = () => { sheet.hidden = !sheet.hidden; bub.setAttribute("aria-expanded", String(!sheet.hidden)); };
+  document.body.append(sheet, bub);
+}
