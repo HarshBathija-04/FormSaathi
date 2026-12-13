@@ -52,12 +52,13 @@ function runApp(fields, draft, { dataset = {}, session = {} } = {}) {
     labels: label ? [{ textContent: label }] : [], closest: () => null, getAttribute: () => null, dispatchEvent() {}, ...o }));
   const node = () => ({ style: {}, append() {}, before() {}, remove() {}, querySelectorAll: () => [{}, {}] });
   let submit;
+  const button = { disabled: true };
   const form = { dataset, elements, reportValidity: () => true, before() {}, append() {}, addEventListener: (t, f) => { submit = f; },
-    querySelectorAll: (s) => elements.filter((e) => e.name === s.match(/^\[name="(.*)"\]$/)?.[1]), querySelector: (s) => form.querySelectorAll(s)[0] || null };
+    querySelectorAll: (s) => (s === "button[disabled]" ? [button].filter((b) => b.disabled) : elements).filter((e) => e === button || e.name === s.match(/^\[name="(.*)"\]$/)?.[1]), querySelector: (s) => form.querySelectorAll(s)[0] || null };
   const sessionStorage = store(session), localStorage = store(draft ? { [KEY]: JSON.stringify(draft) } : {});
   vm.runInNewContext(read("mobile/app.js"), { window: {}, navigator: {}, sessionStorage, localStorage, location: { pathname: "/app/bank", href: "" }, CSS: { escape: (s) => s }, addEventListener() {},
     document: { documentElement: { classList: { add() {} } }, querySelector: (s) => (s === "form" ? form : null), createElement: node, body: { appendChild() {}, append() {} }, head: { appendChild() {} } } });
-  return { filled: () => { submit({ preventDefault() {} }); return JSON.parse(sessionStorage.getItem("formsaathi.filled")); }, draft: () => localStorage.getItem(KEY), session: sessionStorage };
+  return { filled: () => { submit({ preventDefault() {} }); return JSON.parse(sessionStorage.getItem("formsaathi.filled")); }, draft: () => localStorage.getItem(KEY), session: sessionStorage, button };
 }
 
 test("mobile: identifiers and labels like AccountNumber, OTPCode, otp1, acctno, 'Bank account #', 'Enter O T P' never leave the form", () => {
@@ -127,20 +128,42 @@ async function verdictFor(file) {
   return $("verdict").textContent;
 }
 
-test("mobile: an app update saves the main pages first and drops only FormSaathi's own older caches", async () => {
-  const store = new Map([["formsaathi-app-v1", new Map()], ["other-app-data", new Map()]]);
+function runWorker(missing) {
+  const store = new Map([["formsaathi-app-v1", new Map([["https://x/app/app.js", "old"]])], ["other-app-data", new Map()]]);
   const open = async (n) => { if (!store.has(n)) store.set(n, new Map()); const m = store.get(n);
     const abs = (r) => new URL(r.url || r, "https://x").href; // the real Cache API keys by full address
-    return { add: async (u) => { if (u.includes("scan")) throw new Error("404"); m.set(abs(u), "ok"); }, put: async (r, v) => m.set(abs(r), v), match: async (r) => m.get(abs(r)) }; };
+    const add = async (u) => { if (u.includes(missing)) throw new Error("404"); m.set(abs(u), "ok"); };
+    // addAll saves all or nothing, like the real one
+    return { add, addAll: async (us) => { if (us.some((u) => u.includes(missing))) throw new Error("404"); for (const u of us) await add(u); },
+      put: async (r, v) => m.set(abs(r), v), match: async (r) => m.get(abs(r)) }; };
   const on = {};
   vm.runInNewContext(read("mobile/sw.js"), { self: { addEventListener: (t, f) => { on[t] = f; }, skipWaiting: async () => {}, clients: { claim: async () => {} } },
     caches: { open, keys: async () => [...store.keys()], delete: async (k) => store.delete(k), match: async () => "from another cache" }, location: { origin: "https://x" },
     fetch: async () => { throw new Error("offline"); }, URL });
   const run = async (t, ev = {}) => { let p; on[t]({ ...ev, waitUntil: (x) => { p = x; }, respondWith: (x) => { p = x; } }); return p; };
+  return { store, run };
+}
+
+test("mobile: an app update stops, keeping the older copy, when a page's script fails to download", async () => {
+  const { store, run } = runWorker("app.js");
+  await assert.rejects(run("install")); // the browser keeps the old worker and never activates this one
+  assert.equal(store.get("formsaathi-app-v1").get("https://x/app/app.js"), "old");
+  assert.equal([...store.keys()].some((k) => k !== "formsaathi-app-v1" && k !== "other-app-data" && store.get(k).has("https://x/app/bank")), false);
+});
+
+test("mobile: the bank and hospital pages keep Submit off until app.js has put its guard on", () => {
+  for (const f of ["mobile/bank.html", "mobile/hospital.html"]) assert.match(read(f), /<button class="btn" type="submit" disabled>/, f);
+  assert.equal(runApp([{ name: "Full name" }]).button.disabled, false);
+});
+
+test("mobile: an app update saves the main pages first and drops only FormSaathi's own older caches", async () => {
+  const { store, run } = runWorker("logo");
   await run("install");
   await run("activate");
-  assert.deepEqual([...store.keys()].sort(), ["formsaathi-app-v3", "other-app-data"]); // the other app's cache stays
-  assert.equal(store.get("formsaathi-app-v3").get("https://x/app/done"), "ok"); // saved during the update, despite one missing file
+  const v = [...store.keys()].find((k) => k.startsWith("formsaathi-app-"));
+  assert.deepEqual([...store.keys()].sort(), [v, "other-app-data"]); // the other app's cache stays
+  assert.notEqual(v, "formsaathi-app-v1");
+  assert.equal(store.get(v).get("https://x/app/done"), "ok"); // saved during the update, despite the missing logo
   // offline right after the update: the result page still opens, from FormSaathi's own cache only
   assert.equal(await run("fetch", { request: { method: "GET", url: "https://x/app/done" } }), "ok");
   assert.equal(await run("fetch", { request: { method: "GET", url: "https://x/app/elsewhere" } }), undefined);
