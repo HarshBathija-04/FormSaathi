@@ -167,16 +167,17 @@
 
   // How long a pause ends the answer, by what is being asked. A yes/no is short; a phone number is
   // often said in two or three groups; an email or address comes in pieces with thinking pauses.
-  const PAUSE = { phone: 2500, pincode: 2200, number: 1800, date: 2200, name: 2000, email: 3000, url: 3000, username: 2500, text: 3000, choice: 1500, check: 1200 };
+  // Kept as short as they can be: every millisecond here is felt as lag after the person stops talking.
+  const PAUSE = { phone: 1800, pincode: 1500, number: 1300, date: 1600, name: 1300, email: 2200, url: 2200, username: 1800, text: 2200, choice: 900, check: 800 };
   function listenTiming() {
     const f = cur();
     if (st.mode === "ask" && f) {
       const long = f.kind === "text" || f.el?.tagName === "TEXTAREA";
-      return { pauseMs: PAUSE[f.kind] || 2000, timeoutMs: long ? 20000 : 15000, maxMs: long ? 60000 : 30000 };
+      return { pauseMs: PAUSE[f.kind] || 1500, timeoutMs: long ? 20000 : 15000, maxMs: long ? 60000 : 30000 };
     }
     // "yes" / "no" / "haan": answer quickly, but still catch "no, it's…" said in two breaths
-    if (["confirm", "review", "askStart", "askLang"].includes(st.mode)) return { pauseMs: 1200, timeoutMs: 15000, maxMs: 25000 };
-    return { pauseMs: 1500, timeoutMs: 15000, maxMs: 30000 };
+    if (["confirm", "review", "askStart", "askLang"].includes(st.mode)) return { pauseMs: 800, timeoutMs: 15000, maxMs: 25000 };
+    return { pauseMs: 1100, timeoutMs: 15000, maxMs: 30000 };
   }
 
   async function listenOnce(my) {
@@ -191,7 +192,7 @@
     if (r.error) return onListenError(r.error);
     st.silence = 0;
     ui.setState("processing");
-    await FS.sleep(200); // let "Understanding your answer…" register before the reply starts
+    await FS.sleep(60); // let "Understanding your answer…" paint before the reply starts
     if (my !== st.turn) return;
     handle(r.text, r.alts || [], r.confidence);
   }
@@ -385,13 +386,14 @@
   // words that are never part of a person's name: the answer was said loosely
   const LOOSE_NAME = /(?<![\p{L}])(is|it|its|well|um+|uh+|so|the|and|but|my|your|surname|first|last|name|naam|actually|like|basically|ok|okay|hai|mera|meri|called|call|everyone|people|real|spelling|write|wait|sorry)(?![\p{L}])/iu;
   let aiOff = false; // the server has no AI key: stop waiting on it
+  let aiPauseUntil = 0; // the server was slow or unreachable: answer without it for a while instead of waiting each time
   function remember(role, text) {
     st.talk = st.talk || [];
     st.talk.push({ role, text: maskSecrets(text).slice(0, 300) });
     if (st.talk.length > 8) st.talk.shift();
   }
   async function askAI(f, text) {
-    if (aiOff || !FS.api.converse) return null;
+    if (aiOff || !FS.api.converse || Date.now() < aiPauseUntil) return null;
     const my = st.turn;
     ui.setState("processing");
     const i = f ? info(f) : {};
@@ -407,10 +409,11 @@
       history: (st.talk || []).slice(-7, -1),
       said: maskSecrets(text).slice(0, 500),
     };
-    const res = await Promise.race([FS.api.converse(payload), FS.sleep(9000).then(() => ({ error: "timeout" }))]);
+    const res = await Promise.race([FS.api.converse(payload), FS.sleep(5000).then(() => ({ error: "timeout" }))]);
     if (my !== st.turn) return "stale"; // the person typed, tapped or stopped meanwhile
     if (!res || res.error || !res.action) {
       if (res?.error === "no-llm") aiOff = true;
+      else if (res?.error === "timeout" || /not reachable/.test(res?.error || "")) aiPauseUntil = Date.now() + 60000;
       return null;
     }
     return res;
@@ -925,7 +928,7 @@
         refreshBadges();
         return g;
       }).catch(() => null);
-      await Promise.race([gathered, FS.sleep(9000)]);
+      await Promise.race([gathered, FS.sleep(4000)]); // a slow or sleeping server must not hold the first question
     }
     await greet;
     if (mine !== st.session || st.mode !== "loading" || st.paused) return;

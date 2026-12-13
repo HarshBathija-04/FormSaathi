@@ -6,6 +6,7 @@
   const synth = window.speechSynthesis;
   let rec = null;
   let speakToken = 0;
+  let current = null;
   let rate = 0.95; // speaking speed, adjustable from the assistant menu
 
   function voicesReady() {
@@ -19,11 +20,15 @@
     });
   }
 
+  const voiceCache = new Map(); // finding a voice can wait up to 1.5 s for the list: do it once per language
   async function pickVoice(locale) {
+    if (voiceCache.has(locale)) return voiceCache.get(locale);
     const vs = await voicesReady();
     const base = locale.split("-")[0];
-    return vs.find((v) => v.lang === locale && /google/i.test(v.name)) || vs.find((v) => v.lang === locale) ||
+    const v = vs.find((v) => v.lang === locale && /google/i.test(v.name)) || vs.find((v) => v.lang === locale) ||
       vs.find((v) => v.lang.replace("_", "-").startsWith(base)) || null;
+    if (vs.length) voiceCache.set(locale, v);
+    return v;
   }
 
   // Speaks sentence by sentence (Chrome cuts very long utterances). Resolves when finished or cancelled.
@@ -36,13 +41,14 @@
     for (const part of parts) {
       if (my !== speakToken) return;
       await new Promise((resolve) => {
-        const u = new SpeechSynthesisUtterance(part);
+        const u = (current = new SpeechSynthesisUtterance(part)); // kept referenced: Chrome drops onend of a collected utterance, stalling until the fallback timer
         u.lang = locale;
         if (voice) u.voice = voice;
         u.rate = rate;
         const t = setTimeout(resolve, 1500 + (part.length * 110) / rate);
         u.onend = u.onerror = () => { clearTimeout(t); resolve(); };
         synth.speak(u);
+        if (synth.paused) synth.resume(); // Chrome sometimes leaves the queue paused after cancel()
       });
     }
   }
