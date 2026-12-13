@@ -17,5 +17,5 @@ test("digitize: model output is cleaned and capped before it reaches the page", 
   assert.equal(out.fields[2].kind, "text"); // a choice with one option is just a text box
   assert.equal(out.fields[3].kind, "text");
   assert.equal(out.fields[0].required, true);
-  assert.deepEqual(checkFields(null), { title: "Scanned form", fields: [] });
+  assert.deepEqual(checkFields(null), { title: "Scanned form", fields: [], meta: { organisation: "", purpose: "", documents: [] } });
 });

@@ -5,13 +5,15 @@
 // Starts without any API key. With GROQ_API_KEY (or ANTHROPIC_API_KEY) set, field explanations come from an AI model.
 
 import http from "node:http";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { summarize, llmConfigured, modelName } from "./summarizer.js";
 import { scrapeSite, scraperConfigured } from "./scraper.js";
 import { converse } from "./converse.js";
-import { digitize, explainDoc } from "./digitize.js";
+import { digitize, explainDoc, metaFromSite } from "./digitize.js";
+import { listTemplates, getTemplate, updateMeta } from "./templates.js";
 import { sign, verify, publicKeyPem } from "./sign.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -85,8 +87,8 @@ function readJson(req, limit = 400_000) {
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, X-Admin-Key",
 };
 
 // Each call can spend AI and Scrapingdog credits, so one address gets a limited number per minute.
@@ -145,6 +147,42 @@ async function apiHandler(req, res) {
     try {
       const body = await readJson(req, 4000);
       return send(res, 200, JSON.stringify(pathname === "/api/sign" ? sign(body) : verify(body)), MIME[".json"], CORS);
+    } catch (err) {
+      return send(res, 400, JSON.stringify({ error: String(err.message || err) }), MIME[".json"], CORS);
+    }
+  }
+  // Form template library: anyone can read the blank forms; only the company (admin key) can change
+  // their metadata. Without FORMSAATHI_ADMIN_KEY, changes are allowed only from this machine.
+  if (pathname === "/api/templates" && req.method === "GET") return send(res, 200, JSON.stringify(listTemplates()), MIME[".json"], CORS);
+  const tm = pathname.match(/^\/api\/templates\/([a-f0-9]{16})(\/enrich)?$/);
+  if (tm) {
+    if (req.method === "GET" && !tm[2]) {
+      const t = getTemplate(tm[1]);
+      return send(res, t ? 200 : 404, JSON.stringify(t || { error: "not-found" }), MIME[".json"], CORS);
+    }
+    const key = process.env.FORMSAATHI_ADMIN_KEY;
+    const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
+    const given = String(req.headers["x-admin-key"] || "");
+    const ok = key ? given.length === key.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(key)) : local;
+    if (!ok) return send(res, 403, JSON.stringify({ error: "admin-key" }), MIME[".json"], CORS);
+    try {
+      const body = await readJson(req, 20000);
+      if (req.method === "PUT" && !tm[2]) {
+        const t = updateMeta(tm[1], body);
+        return send(res, t ? 200 : 404, JSON.stringify(t || { error: "not-found" }), MIME[".json"], CORS);
+      }
+      if (req.method === "POST" && tm[2]) {
+        const t = getTemplate(tm[1]);
+        if (!t) return send(res, 404, JSON.stringify({ error: "not-found" }), MIME[".json"], CORS);
+        const site = await scrapeSite(String(body.url || ""), { topic: t.title }).catch(() => null);
+        if (!site?.pages?.length) return send(res, 200, JSON.stringify({ error: scraperConfigured() ? "unreadable" : "no-scraper" }), MIME[".json"], CORS);
+        const meta = await metaFromSite(t, site.pages);
+        if (meta.error) return send(res, 200, JSON.stringify(meta), MIME[".json"], CORS);
+        // only what the website actually said: never blank out details a company already entered
+        const found = Object.fromEntries(Object.entries(meta).filter(([, v]) => (Array.isArray(v) ? v.length : v)));
+        if (!Object.keys(found).length) return send(res, 200, JSON.stringify({ error: "nothing-found" }), MIME[".json"], CORS);
+        return send(res, 200, JSON.stringify(updateMeta(tm[1], { ...found, website: String(body.url || "") }, "website")), MIME[".json"], CORS);
+      }
     } catch (err) {
       return send(res, 400, JSON.stringify({ error: String(err.message || err) }), MIME[".json"], CORS);
     }

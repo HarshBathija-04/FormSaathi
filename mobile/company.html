@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#FFFFEB">
+<meta name="robots" content="noindex">
+<title>Company view · FormSaathi</title>
+<link rel="icon" href="/app/icon-192.png">
+<link rel="stylesheet" href="/app/app.css">
+<style>main { max-width: 860px; } .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; } @media (max-width: 640px) { .row { grid-template-columns: 1fr; } }</style>
+</head>
+<body>
+<header><a href="/app/" aria-label="Back">‹</a><img class="mark" src="/app/icon-192.png" alt=""><h1>Company view: form library</h1></header>
+<main>
+  <p class="lead">Every scanned paper form lands here as a blank template: its questions and details about it, never anyone's answers. Add your organisation's details, or let FormSaathi read them from your website, then mark the form as checked.</p>
+  <label for="key">Admin key</label>
+  <input id="key" type="password" autocomplete="off" placeholder="Not needed on this computer when no key is set">
+  <div id="list" style="margin-top:18px"></div>
+  <form id="edit" hidden>
+    <h2 id="etitle"></h2>
+    <p class="foot" id="equestions"></p>
+    <div class="row">
+      <div><label for="organisation">Organisation</label><input id="organisation"></div>
+      <div><label for="website">Website</label><input id="website" type="url" placeholder="https://…"></div>
+    </div>
+    <label for="purpose">What the form is for</label><textarea id="purpose"></textarea>
+    <label for="documents">Documents to keep ready (one per line)</label><textarea id="documents"></textarea>
+    <label for="help">Help for people filling it (fees, where to submit, timelines)</label><textarea id="help"></textarea>
+    <label class="opt"><input type="checkbox" id="verified"> Checked by our organisation</label>
+    <button class="btn" type="submit">Save details</button>
+    <button class="btn alt" type="button" id="enrich">Fill from our website (scraping tool)</button>
+    <p id="msg" class="hint" hidden aria-live="polite"></p>
+  </form>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  $("key").value = sessionStorage.getItem("formsaathi.adminKey") || "";
+  $("key").onchange = () => sessionStorage.setItem("formsaathi.adminKey", $("key").value);
+  const headers = () => ({ "Content-Type": "application/json", "X-Admin-Key": $("key").value });
+  const note = (t) => { $("msg").hidden = !t; $("msg").textContent = t; };
+  let cur = null;
+  async function load() {
+    const all = await fetch("/api/templates").then((r) => r.json());
+    $("list").replaceChildren(...(all.length ? all.map((t) => {
+      const b = document.createElement("button");
+      b.className = "card"; b.style.cssText = "width:100%;font:inherit;text-align:left";
+      b.innerHTML = '<div class="ic">📋</div><div><b></b><span></span></div>';
+      b.querySelector("b").textContent = t.title;
+      b.querySelector("span").textContent = `${t.verified ? "✔ checked · " : ""}${t.organisation || "organisation not set"} · ${t.questions} questions · scanned ${t.scans}×`;
+      b.onclick = () => open(t.id);
+      return b;
+    }) : [Object.assign(document.createElement("p"), { className: "lead", textContent: "No forms yet. Scan a paper form in the app first." })]));
+  }
+  async function open(id) {
+    cur = await fetch("/api/templates/" + id).then((r) => r.json());
+    $("etitle").textContent = cur.title;
+    $("equestions").textContent = "Questions: " + cur.fields.map((f) => f.label).join(" · ");
+    for (const k of ["organisation", "website", "purpose", "help"]) $(k).value = cur[k] || "";
+    $("documents").value = (cur.documents || []).join("\n");
+    $("verified").checked = cur.verified;
+    note("");
+    $("edit").hidden = false;
+    $("edit").scrollIntoView({ behavior: "smooth" });
+  }
+  function show(r) {
+    if (r.error === "admin-key") return note("That admin key is not right.");
+    if (r.error === "nothing-found" || r.error === "unreadable") return note("Couldn't find details about this form on that website. Your saved details are unchanged.");
+    if (r.error === "no-scraper") return note("The scraping tool is not set up on the server (SCRAPINGDOG_API_KEY).");
+    if (r.error) return note("Couldn't do that (" + r.error + ").");
+    open(r.id).then(() => note("Saved."));
+    load();
+  }
+  $("edit").onsubmit = async (e) => {
+    e.preventDefault();
+    const body = { organisation: $("organisation").value, website: $("website").value, purpose: $("purpose").value, help: $("help").value,
+      documents: $("documents").value.split("\n").map((s) => s.trim()).filter(Boolean), verified: $("verified").checked };
+    show(await fetch("/api/templates/" + cur.id, { method: "PUT", headers: headers(), body: JSON.stringify(body) }).then((r) => r.json()));
+  };
+  $("enrich").onclick = async () => {
+    if (!$("website").value) return note("Enter your website first.");
+    note("Reading your website…");
+    show(await fetch(`/api/templates/${cur.id}/enrich`, { method: "POST", headers: headers(), body: JSON.stringify({ url: $("website").value }) }).then((r) => r.json()));
+  };
+  load();
+</script>
+</body>
+</html>

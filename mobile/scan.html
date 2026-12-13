@@ -64,6 +64,23 @@
     list.unshift({ title: t.title, fields: t.fields });
     localStorage.setItem("formsaathi.templates", JSON.stringify(list.slice(0, 5)));
   }
+  // Shared library: blank forms scanned by anyone, plus details checked by the issuing company
+  fetch("/api/templates").then((r) => r.json()).then((all) => {
+    if (!Array.isArray(all) || !all.length || !$("pick")) return;
+    const box = document.createElement("div");
+    box.innerHTML = '<p class="lead" style="margin-top:22px">Form library (blank forms, ready to fill):</p>';
+    all.slice(0, 8).forEach((t) => {
+      const b = document.createElement("button");
+      b.className = "card"; b.style.cssText = "width:100%;font:inherit;text-align:left";
+      b.innerHTML = '<div class="ic">📋</div><div><b></b><span></span></div>';
+      b.querySelector("b").textContent = t.title;
+      b.querySelector("span").textContent = [t.verified ? "✔ Checked by " + (t.organisation || "the issuer") : t.organisation, `${t.questions} questions`].filter(Boolean).join(" · ");
+      b.onclick = async () => build(await fetch("/api/templates/" + t.id).then((r) => r.json()));
+      box.appendChild(b);
+    });
+    $("pick").appendChild(box);
+  }).catch(() => {});
+
   if (!ON_KIOSK && saved().length) {
     const box = document.createElement("div");
     box.innerHTML = '<p class="lead" style="margin-top:22px">Forms you scanned before (questions only, no answers):</p>';
@@ -79,7 +96,9 @@
     $("pick").appendChild(box);
   }
 
-  function build({ title, fields }) {
+  function build(t) {
+    const { title, fields } = t;
+    t.purpose = t.purpose || t.meta?.purpose; t.documents = t.documents || t.meta?.documents;
     say("");
     $("pick").remove();
     $("h").textContent = title;
@@ -114,7 +133,10 @@
       else add("input", { id, name, type: f.kind === "text" ? "text" : f.kind, required: f.required });
     });
     add("button", { className: "btn", type: "submit", textContent: "Finish and print" });
-    add("p", { className: "hint", textContent: "Tap the orange mic and answer out loud. बोलकर जवाब दें।" }, $("main"));
+    // what this form is for, from the scan or from the company: read before the questions start
+    const about = [t.purpose, t.documents?.length ? "Keep ready: " + t.documents.join(", ") + "." : "", t.help].filter(Boolean).join(" ");
+    if (about) add("p", { className: "hint", textContent: (t.verified ? "✔ " : "") + about }, $("main"));
+    add("p", { className: "hint", textContent: "Tap the FormSaathi button and answer out loud. बोलकर जवाब दें।" }, $("main"));
     $("main").appendChild(form);
     startAssistant();
   }
