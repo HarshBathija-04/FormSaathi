@@ -31,13 +31,24 @@ function startAssistant() {
   // Secrets are never written to a draft or printed early: the person types those at the very end.
   // Copy of FS.scanner.SENSITIVE_RE (extension/content/scanner.js), which loads later or not at all
   // offline; server/test/mobile.test.js keeps the two in step.
-  const SENSITIVE_RE = /password|passcode|\botp\b|one[- ]?time|\bm?pin\b(?![\s-]?code)|cvv|cvc|card ?(number|no)|debit card|credit card|(?<![a-z])a+dh?a+r|आधार|\buid\b|\bpan\b|ssn|social security|account (number|no)|a\/c ?(no|number)|verification code|security code|code sent|\babha\b|passport|ओटीपी|ஓடிபி|ওটিপি|ఓటీపీ|ಒಟಿಪಿ|ઓટીપી|पासवर्ड|पिन(?![\s-]?कोड)|ओटीपी|पासवर्ड/i;
-  // "AccountNumber", "otp_code", "Bank account #", "Enter O T P" read as words; same copy as scanner.js
-  const forSecretCheck = (s) => String(s || "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_\-.:]+/g, " ").replace(/#/g, " number ").replace(/\b([a-z])\s(?=[a-z]\b)/gi, "$1");
+  const SENSITIVE_RE = /password|passcode|\botp|otp\b|one[- ]?time ?(password|pin|code|otp)|\bm?pin\b(?![\s-]?code)|upi ?pin|cvv|cvc|card ?(number|no)\b|debit card|credit card|(?<![a-z])a+dh?a+r(?!sh)|आधार|\buid\b|\bpan\b|ssn|social security|account ?(number|no)\b|\bacct? ?(no|number)\b|\bacno\b|a\/c ?(no|number)|verification code|security code|code sent|\babha\b|passport|ओटीपी|ஓடிபி|ওটিপি|ఓటీపీ|ಒಟಿಪಿ|ઓટીપી|पासवर्ड|पिन(?![\s-]?कोड)/i;
+  // "AccountNumber", "OTPCode", "otp1", "Bank account #", "Enter O T P" read as words; same copy as scanner.js
+  const forSecretCheck = (s) => String(s || "").replace(/(?<=[a-z])(?=[A-Z\d])|(?<=[A-Z])(?=[A-Z][a-z]|\d)|(?<=\d)(?=[A-Za-z])/g, " ").replace(/[_\-.:]+/g, " ").replace(/#/g, " number ").replace(/\b([a-z])\s(?=[a-z]\b)/gi, "$1");
   // spaces squeezed after it: "account #" becomes "account  number", which the rule's single space would miss
   const looksSecret = (s) => SENSITIVE_RE.test(forSecretCheck(s).replace(/\s+/g, " "));
   const labelOf = (el) => [...(el.labels || [])].map((l) => l.textContent).join(" ") + " " + (el.closest("fieldset")?.querySelector("legend")?.textContent || "") + " " + (el.getAttribute("aria-label") || "") + " " + (el.placeholder || "");
-  const secret = (el) => el.type === "password" || /^cc-|one-time-code/.test(el.autocomplete || "") || looksSecret(`${labelOf(el)} ${el.name} ${el.id} ${el.autocomplete || ""}`);
+  // a code split into 4-8 one-character boxes side by side (an OTP) is secret even with no labels; same rule as scanner.js
+  const oneChar = (el) => el.getAttribute?.("maxlength") === "1" || el.getAttribute?.("size") === "1";
+  const boxOf = (el) => el.closest?.(".field, .form-group") || el.parentElement;
+  const otpBox = (el) => {
+    if (!oneChar(el)) return false;
+    const all = [...form.elements], i = all.indexOf(el), c = boxOf(el), same = (x) => x && oneChar(x) && boxOf(x) === c;
+    let a = i, b = i;
+    while (same(all[a - 1])) a--;
+    while (same(all[b + 1])) b++;
+    return b - a + 1 >= 4 && b - a + 1 <= 8;
+  };
+  const secret = (el) => el.type === "password" || /^cc-|one-time-code/.test(el.autocomplete || "") || otpBox(el) || looksSecret(`${labelOf(el)} ${el.name} ${el.id} ${el.autocomplete || ""}`);
   // what FormData would send, but decided control by control so a secret never rides on a shared name
   const entries = () => [...form.elements].flatMap((el) => {
     if (!el.name || el.disabled || el.tagName === "BUTTON" || /^(submit|button|reset|image|file)$/.test(el.type) || secret(el)) return [];

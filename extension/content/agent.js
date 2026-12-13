@@ -20,8 +20,9 @@
   // "...bank's terms (KYC declaration)." → "...bank's terms" (no stray " ." left behind; a trailing stop is added by the sentence)
   const short = (s) => String(s || "").replace(/\(.*?\)/g, "").replace(/\s+/g, " ").replace(/\s+([.,:;!?])/g, "$1").trim().replace(/[.:;,]+$/, "");
   const labelOf = (f) => short(friendlyLabel(f.label, st.lang));
-  // 11+ digit runs always; with a secret word ("OTP 456789", "account number 1234") any run of 4+ digits. Kept on one line: test/mask.test.js reads it.
-  const maskSecrets = (s) => { const k = /otp|o\.t\.p|o t p|ओटीपी|cvv|passw|पासवर्ड|aadhaa?r|आधार|account n|खाता|verification|security code|m-?pin|upi pin|atm pin|पिन(?![\s-]?कोड)/i.test(String(s || "")); return String(s || "").replace(k ? /\p{Nd}[\p{Nd}\s-]*\p{Nd}/gu : /\p{Nd}[\p{Nd}\s-]{9,}\p{Nd}/gu, (m) => { const n = m.replace(/\P{Nd}/gu, "").length; return n >= 11 || (k && n >= 4) ? "••••••••" : m; }).replace(/((?<![\p{L}\p{M}])(?:pass ?words?|passcode|m-?pin|upi pin|atm pin|otp|o\.? ?t\.? ?p|cvv|पासवर्ड|ओटीपी|एमपिन)(?:\s*(?:number|no|code|नंबर))?\s*(?:(?:is|was|hai|है)(?![\p{L}\p{M}])|[:=])\s*)(?!(?:not|nahi|nahin|na|kya|what|which|a|an|the|required|needed|mandatory|optional|wrong|incorrect|sent|coming|working|expired|kaise|kahan|kab|why|how|where|when|नहीं|नही|क्या|कैसे|कहाँ|कहां|कब|गलत)(?![\p{L}\p{M}]))[^\s.,;!?।][^.,;!?।]*/giu, "$1••••••••").replace(/((?:my|mera|meri|mere|apna|apni|मेरा|मेरी|मेरे|अपना|अपनी)\s+(?:pass ?words?|passcode|m-?pin|upi pin|atm pin|otp|o\.? ?t\.? ?p|cvv|पासवर्ड|ओटीपी|एमपिन)\s+)(?:(?!(?:not|nahi|nahin|na|kya|what|which|a|an|the|required|needed|mandatory|optional|wrong|incorrect|sent|coming|working|expired|kaise|kahan|kab|why|how|where|when|नहीं|नही|क्या|कैसे|कहाँ|कहां|कब|गलत)(?![\p{L}\p{M}]))[^\s.,;!?।]+\s+){1,4}((?:hai|है)(?![\p{L}\p{M}]))/giu, "$1•••••••• $2"); };
+  // Everything after the first secret word is hidden ("my password mango" → "my password ••••••••"), and 11+ digit runs always.
+  // Bare "pin" is not a secret word here ("my pin is 110001" is a postal code). Kept on one line: test/mask.test.js reads it.
+  const maskSecrets = (s) => { const t = String(s || ""), m = /(?<![\p{L}\p{M}])(?:pass ?words?|passcode|m-?pin|upi pin|atm pin|otp|o\.? ?t\.? ?p|cvv|cvc|aadhaa?r|आधार|pan|uid|abha|passport|account ?(?:number|no)|a\/c|खाता|verification code|security code|card ?(?:number|no)|पासवर्ड|ओटीपी|एमपिन|पिन(?![\s-]?कोड))(?:\s*(?:number|no|code|नंबर|संख्या))?(?![\p{L}\p{M}])/iu.exec(t), cut = m && /[\p{L}\p{N}]/u.test(t.slice(m.index + m[0].length)) ? t.slice(0, m.index + m[0].length) + " ••••••••" : t; return cut.replace(/\p{Nd}[\p{Nd}\s-]{9,}\p{Nd}/gu, (d) => (d.replace(/\P{Nd}/gu, "").length >= 11 ? "••••••••" : d)); };
 
   // ---------- field knowledge (site file + summarizer) ----------
   function ctxField(f) {
@@ -229,41 +230,49 @@
   }
 
   const HELP = new Set(["explain", "where", "why", "fill", "need"]);
-  // Submitting can't be undone. The ONE gate for a spoken/typed submit reads exactly what was said: no "?",
-  // at least one real yes ("haan", "yes", "ji haan", "theek hai") or a plain "submit"/"जमा करो"/"send it",
-  // and nothing else but harmless filler. "right", "okay", "the form okay", "go ahead", "submit?",
-  // "is this right", "are you sure", "yes but wait" never submit.
-  const SURE = new RegExp(`(?<=^| )(?:${["yes", "yeah", "yep", "yup", "haan", "han", "haa", "haanji", "हाँ", "हां", "हा", "हो", "होय", "ஆம்", "ஆமா",
-    "হ্যাঁ", "হ্যা", "అవును", "ಹೌದು", "હા", "ji haan", "जी हाँ", "जी हां", "theek hai", "thik hai", "sahi hai", "ठीक है", "सही है",
-    "submit", "send", "jama", "जमा", "bhej", "भेज"].join("|")})(?= |$)`, "g");
-  const CONSENT = new Set(["please", "go", "ahead", "it", "the", "form", "now", "ok", "okay", "right", "correct", "sure", "ji", "जी", "bilkul",
-    "बिल्कुल", "sahi", "theek", "सही", "ठीक", "kar", "karo", "kardo", "do", "dijiye", "kijiye", "कर", "करो", "दो", "दीजिए", "दीजिये", "कीजिए",
-    "फ़ॉर्म", "फॉर्म", "சரி", "ঠিক", "बरोबर", "సరే", "ಸರಿ", "બરાબર"]);
+  // Submitting can't be undone. The ONE gate for a spoken/typed submit: after trimming outer . , ! । and spaces,
+  // the WHOLE utterance must be one of these complete phrases. Anything else ("submit, right", "send it okay",
+  // "submit?", "theek hai", "right", a typed "✓") does not submit and the question is asked again.
+  const CONSENT = new Set(["yes", "yes submit", "yes submit it", "yes submit the form", "yes please submit", "yes please submit the form",
+    "submit", "submit it", "submit the form", "submit now", "please submit", "send it", "yes send it",
+    "haan", "haan ji", "ji haan", "haan submit karo", "haan jama karo", "jama karo", "jama kar do", "submit karo", "submit kar do",
+    "bhej do", "theek hai submit karo",
+    "हाँ", "हां", "हाँ जी", "हां जी", "जी हाँ", "जी हां", "जमा करो", "जमा कर दो", "हाँ जमा करो", "हां जमा करो", "हाँ जमा कर दो",
+    "हां जमा कर दो", "जी हाँ जमा कर दो", "जी हां जमा कर दो", "भेज दो",
+    "ஆம்", "ஆமா", "হ্যাঁ", "হ্যা", "होय", "అవును", "ಹೌದು", "હા"]); // the plain yes of Tamil, Bengali, Marathi, Telugu, Kannada, Gujarati
   const clearYes = (text) => {
-    if (/[?？]/.test(String(text))) return false;
-    const w = P.norm(text).replace(/[.]/g, " ").replace(/\s+/g, " ").trim().replace(SURE, "✓").split(" ").filter(Boolean);
-    return w.length <= 6 && w.includes("✓") && w.every((x) => x === "✓" || CONSENT.has(x));
+    const s = String(text || "").toLowerCase().replace(/^[\s.,!।]+|[\s.,!।]+$/g, "").replace(/\s*,\s*/g, " ").replace(/\s+/g, " ");
+    return !/[?？]/.test(s) && CONSENT.has(s);
   };
-  // A secret said out loud ("my OTP is 456789", "account number 1234 5678", "my password is mango",
-  // "mera password mango hai") or an ID-like number: dropped before it is shown, kept, understood or sent
-  // anywhere. "what is a password", "password kya hota hai", "OTP is not coming" are questions, not secrets.
-  // A postal "pin 110001" for the PIN code question and a +91 phone number for the phone question are ordinary answers.
-  // same words as the masking in maskSecrets (kept on one line there for test/mask.test.js)
-  const DISCLOSED = new RegExp(String.raw`(?<![\p{L}\p{M}])(?:pass ?words?|passcode|m-?pin|upi pin|atm pin|otp|o\.? ?t\.? ?p|cvv|पासवर्ड|ओटीपी|एमपिन)(?:\s*(?:number|no|code|नंबर))?\s*(?:(?:is|was|hai|है)(?![\p{L}\p{M}])|[:=])\s*(?!(?:not|nahi|nahin|na|kya|what|which|a|an|the|required|needed|mandatory|optional|wrong|incorrect|sent|coming|working|expired|kaise|kahan|kab|why|how|where|when|नहीं|नही|क्या|कैसे|कहाँ|कहां|कब|गलत)(?![\p{L}\p{M}]))[\p{L}\p{M}\p{N}]|(?:my|mera|meri|mere|apna|apni|मेरा|मेरी|मेरे|अपना|अपनी)\s+(?:pass ?words?|passcode|m-?pin|upi pin|atm pin|otp|o\.? ?t\.? ?p|cvv|पासवर्ड|ओटीपी|एमपिन)\s+(?:(?!(?:not|nahi|nahin|na|kya|what|which|a|an|the|required|needed|mandatory|optional|wrong|incorrect|sent|coming|working|expired|kaise|kahan|kab|why|how|where|when|नहीं|नही|क्या|कैसे|कहाँ|कहां|कब|गलत)(?![\p{L}\p{M}]))[^\s.,;!?।]+\s+){1,4}(?:hai|है)(?![\p{L}\p{M}])`, "iu");
+  // Strict: ANY secret word (password, OTP, CVV, account number, Aadhaar, PAN, PIN…, also written as code like
+  // "accountNumber" or spelt "O T P") means the utterance is handled on this device only: never kept, shown or sent.
+  // Only a postal "pin" while answering the PIN-code question is an ordinary word. ID-like numbers (11+ digits) are
+  // dropped too, except a +91 number for the phone question.
   function secretSaid(text, f) {
-    const t = P.norm(text), said = f?.kind === "pincode" ? t.replace(/\bpin\b|पिन/g, " ") : t;
-    if (DISCLOSED.test(said)) return true;
-    const hasNumber = /\p{Nd}/u.test(t) || P.wordsToNumbers(t).replace(/\D/g, "").length >= 3;
-    if (hasNumber && S.SENSITIVE_RE.test(S.forSecretCheck(said).replace(/\s+/g, " "))) return true;
-    return f?.kind !== "phone" && (t.match(/\p{Nd}[\p{Nd}\s-]{9,}\p{Nd}/gu) || []).some((m) => m.replace(/\P{Nd}/gu, "").length >= 11);
+    const s = f?.kind === "pincode" ? String(text || "").replace(/(?<![\p{L}\p{M}])pin(?![\p{L}\p{M}])|पिन/giu, " ") : String(text || "");
+    if (S.SENSITIVE_RE.test(S.forSecretCheck(s).replace(/\s+/g, " "))) return true;
+    return f?.kind !== "phone" && (P.norm(text).match(/\p{Nd}[\p{Nd}\s-]{9,}\p{Nd}/gu) || []).some((m) => m.replace(/\P{Nd}/gu, "").length >= 11);
+  }
+  // What was said with a secret word in it gets a local answer only: an option of the current choice question
+  // ("Aadhaar" for "ID proof: Aadhaar / PAN / Voter ID"), a question about a named field, or else "type it, don't say it".
+  function secretReply(text, alts, f) {
+    ui.heard(""); // clear any half-heard words already on screen
+    if (st.mode === "loading") return undefined; // during the greeting: just dropped
+    const digits = /\p{Nd}/u.test(text) || P.wordsToNumbers(text).replace(/\D/g, "").length >= 3;
+    if (!digits && f?.kind === "choice" && !TALK.test(text)) {
+      if (st.mode === "confirm") return confirmReply(f, text, alts); // askAI refuses secret words: anything unclear is asked again
+      const r = P.extract(f, text, alts);
+      if (r.ok) return accept(f, r);
+    }
+    const it = !digits && P.intent(text, { fields: st.fields.filter((g) => visible(g)), lang: st.lang, current: f });
+    if (it && ((HELP.has(it.type) && it.field) || ["safe", "noHave"].includes(it.type))) return command(it, f);
+    return prompt(T("notHereSpoken"), { kind: "lock" });
   }
   // ---------- main dispatcher (speech or typed text) ----------
   function handle(text, alts = [], confidence = 1, shown = false) {
     if (st.mode === "sensitive") return undefined; // never read, show or keep anything during a sensitive field
-    if (secretSaid(text, ["ask", "confirm"].includes(st.mode) ? cur() : null)) {
-      ui.heard(""); // clear any half-heard words already on screen
-      return st.mode === "loading" ? undefined : prompt(T("notHereSpoken"), { kind: "lock" }); // during the greeting: just dropped
-    }
+    const asked = ["ask", "confirm"].includes(st.mode) ? cur() : null;
+    if (secretSaid(text, asked)) return secretReply(text, alts, asked);
     if (!shown) ui.heard(maskSecrets(text)); // a reply kept from the greeting is already on screen
     if (st.mode === "askLang") {
       const pick = FS.i18n.pickLang(text);
@@ -440,7 +449,7 @@
     if (st.talk.length > 8) st.talk.shift();
   }
   async function askAI(f, text) {
-    if (aiOff || !FS.api.converse || Date.now() < aiPauseUntil) return null;
+    if (aiOff || !FS.api.converse || Date.now() < aiPauseUntil || secretSaid(text, f)) return null; // a secret word never leaves the device
     const my = st.turn;
     ui.setState("processing");
     const i = f ? info(f) : {};

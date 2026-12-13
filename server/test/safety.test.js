@@ -21,10 +21,16 @@ const { clearYes, secretSaid, maskSecrets } = ctx.FS.agent;
 const S = ctx.FS.scanner;
 const strip = (s) => { const c = { n: 0 }; return { text: ctx.FS.context.stripInjections(s, c), n: c.n }; };
 
-test("final submit: only a short, plain yes counts", () => {
-  for (const s of ["yes", "Yes.", "haan", "haan ji", "ji haan","yes, submit it", "yes please submit the form",
-    "जी हाँ, जमा कर दो", "हाँ", "theek hai", "submit kar do", "ஆம்", "হ্যাঁ", "submit", "submit it", "submit karo", "जमा करो",
-    "send it", "sahi hai", "haan theek hai"]) assert.equal(clearYes(s), true, s);
+const CONSENT_OK = ["yes", "Yes.", "YES!", " yes ", "haan", "haan ji", "ji haan", "yes, submit it", "yes please submit the form", "yes submit",
+  "yes please submit", "submit the form", "submit now", "please submit", "yes send it", "haan submit karo", "haan jama karo", "jama karo",
+  "jama kar do", "bhej do", "theek hai submit karo", "जी हाँ, जमा कर दो", "हाँ", "हां", "हाँ जी", "जी हाँ", "जमा कर दो", "हाँ जमा कर दो", "भेज दो",
+  "submit kar do", "ஆம்", "হ্যাঁ", "होय", "అవును", "ಹೌದು", "હા", "submit", "submit it", "submit karo", "जमा करो", "send it", "हाँ।"];
+// round 3: a whole utterance must be one complete consent phrase; anything around it, and a typed tick, never submits
+const CONSENT_NO = ["submit, right", "submit the form right", "send it okay", "submit now right", "✓", "✔", "✓ ✓", "yes ✓", "theek hai", "sahi hai",
+  "haan theek hai", "yes right", "submit please okay", "ok submit", "yes yes", "हाँ?", "submit karo kya", "what is submit"];
+test("final submit: only one complete consent phrase counts", () => {
+  for (const s of CONSENT_OK) assert.equal(clearYes(s), true, s);
+  for (const s of CONSENT_NO) assert.equal(clearYes(s), false, s);
 });
 
 test("final submit: questions, doubts and extra words never submit", () => {
@@ -41,24 +47,29 @@ test("secret said out loud is caught before anything else sees it", () => {
   for (const [s, f] of [["My OTP is 456789, what should I do?", null], ["My OTP is 456789, what should I do?", NAME],
     ["mera otp 4 5 6 7 8 9 hai", NAME], ["my OTP is four five six seven eight nine", null], ["ओटीपी ४५६७८९ है", null],
     ["account number 12345678", null], ["my aadhaar is 1234 5678 9012", NAME], ["1234 5678 9012", NAME], ["cvv 123", null],
-    ["my pin is 1234", NAME], ["the security code is 8812", null], ["+91 98765 43210", NAME]]) {
+    ["my pin is 1234", NAME], ["the security code is 8812", null], ["+91 98765 43210", NAME],
+    // strict: any secret word at all, even with no number and even as a question
+    ["my password mango", NAME], ["my password is the red house", NAME], ["my accountNumber 12345678", NAME], ["my otp is 456789", NAME],
+    ["Enter O T P 4 5 6 7", NAME], ["what is OTP", null], ["OTP kya hota hai, do I need it", null], ["Aadhaar", null]]) {
     assert.equal(secretSaid(s, f), true, s);
   }
 });
 
 test("ordinary answers are not mistaken for secrets", () => {
-  for (const [s, f] of [["my pin is 110001", PIN], ["pin code 110001", null], ["98765 43210", PHONE], ["+91 98765 43210", PHONE],
-    ["what is OTP", null], ["OTP kya hota hai, do I need it", null], ["my name is Ramesh Kumar", NAME], ["15 August 1990", null],
+  for (const [s, f] of [["my pin is 110001", PIN], ["pin 302017", PIN], ["pin code 110001", null], ["98765 43210", PHONE], ["+91 98765 43210", PHONE],
+    ["what is the bank's interest rate", null], ["my name is Ramesh Kumar", NAME], ["15 August 1990", null],
     ["meri umar 35 saal hai", null]]) {
     assert.equal(secretSaid(s, f), false, s);
   }
 });
 
-test("maskSecrets hides short secret numbers when a secret word is said", () => {
-  assert.equal(maskSecrets("My OTP is 456789, what should I do?"), "My OTP is ••••••••, what should I do?");
+test("maskSecrets hides everything after the first secret word", () => {
+  assert.equal(maskSecrets("My OTP is 456789, what should I do?"), "My OTP ••••••••");
   assert.equal(maskSecrets("account number 1234 5678"), "account number ••••••••");
+  assert.equal(maskSecrets("my accountNumber 12345678"), "my accountNumber ••••••••");
   assert.equal(maskSecrets("cvv 1234"), "cvv ••••••••");
-  for (const s of ["my pin is 110001", "98765 43210", "my age is 45", "OTP is not coming"]) assert.equal(maskSecrets(s), s);
+  assert.equal(maskSecrets("OTP is not coming"), "OTP ••••••••");
+  for (const s of ["my pin is 110001", "98765 43210", "my age is 45", "what is a password", "Aadhaar"]) assert.equal(maskSecrets(s), s);
 });
 
 test("website text asking to say a secret aloud is dropped; warnings and normal labels stay", () => {
@@ -87,7 +98,7 @@ test("spoken \"submit?\" while reviewing asks again; plain \"submit\" / \"yes\" 
   Object.assign(ctx.FS.voice, { abort() {}, stopSpeaking() {}, speak: async () => {}, micPermission: async () => "denied" });
   Object.assign(st, { lang: "en", fields: [], submitBtn: null });
   for (const [s, submits] of [["submit?", false], ["send?", false], ["submit karo?", false], ["the form okay", false], ["is this right", false],
-    ["are you sure", false], ["yes but wait", false], ["submit", true], ["send it", true], ["haan", true], ["yes, submit it", true]]) {
+    ["are you sure", false], ["yes but wait", false], ...CONSENT_NO.map((x) => [x, false]), ...CONSENT_OK.map((x) => [x, true])]) {
     st.mode = "review";
     const done = ctx.FS.agent.handle(s);
     assert.equal(st.mode === "done", submits, s); // submitFlow() moves to "done" straight away
@@ -95,16 +106,63 @@ test("spoken \"submit?\" while reviewing asks again; plain \"submit\" / \"yes\" 
   }
 });
 
-test("a password said in words is dropped and masked; a question about passwords is not", () => {
+test("a password said in words is dropped and masked; so is any talk about passwords (handled locally)", () => {
   for (const s of ["my password is mango", "my password is sunshine please help", "password hai mango", "मेरा पासवर्ड राम है",
-    "mera password mango hai", "password: mango", "my mpin is tiger", "Enter O T P 4 5 6 7", "o t p is 4567"]) assert.equal(secretSaid(s, NAME), true, s);
-  for (const s of ["what is a password", "password kya hota hai", "OTP is not coming", "is password required", "mera otp nahi aaya hai",
-    "password kaise banaye"]) assert.equal(secretSaid(s, null), false, s);
-  assert.equal(maskSecrets("my password is sunshine please help"), "my password is ••••••••");
-  assert.equal(maskSecrets("my password is mango, what now"), "my password is ••••••••, what now");
-  assert.equal(maskSecrets("mera password mango hai"), "mera password •••••••• hai");
-  assert.equal(maskSecrets("मेरा पासवर्ड राम है"), "मेरा पासवर्ड •••••••• है");
-  for (const s of ["what is a password", "password kya hota hai", "OTP is not coming", "my pin is 110001"]) assert.equal(maskSecrets(s), s);
+    "mera password mango hai", "password: mango", "my mpin is tiger", "Enter O T P 4 5 6 7", "o t p is 4567",
+    "what is a password", "password kya hota hai", "OTP is not coming", "mera otp nahi aaya hai"]) assert.equal(secretSaid(s, NAME), true, s);
+  assert.equal(maskSecrets("my password is sunshine please help"), "my password ••••••••");
+  assert.equal(maskSecrets("my password mango"), "my password ••••••••");
+  assert.equal(maskSecrets("mera password mango hai"), "mera password ••••••••");
+  assert.equal(maskSecrets("मेरा पासवर्ड राम है"), "मेरा पासवर्ड ••••••••");
+  for (const s of ["what is a password", "my pin is 110001"]) assert.equal(maskSecrets(s), s);
+});
+
+// One question on a stand-in page, driven through the real handle() with a recording stand-in for the AI.
+function fakeField(spec) {
+  const el = { value: "", isConnected: true, disabled: false, closest: () => null, getClientRects: () => [{}], style: {}, scrollIntoView() {},
+    dispatchEvent() {}, getAttribute: () => null };
+  return { id: spec.kind, name: spec.kind, type: "text", required: true, el, options: [], ...spec };
+}
+async function say(field, text, mode = "ask") {
+  const st = ctx.FS.agent.state;
+  const calls = [];
+  ctx.FS.api = { ...ctx.FS.api, converse: async (p) => { calls.push(JSON.stringify(p)); return { action: "chat", reply: "Okay." }; } };
+  Object.assign(ctx.FS.ui, { heard() {}, quick() {}, say() {}, summary() {}, note() {}, badges() {} });
+  Object.assign(ctx.FS.voice, { abort() {}, stopSpeaking() {}, speak: async () => {}, micPermission: async () => "denied" });
+  Object.assign(ctx.document, { querySelector: () => null, title: "" });
+  Object.assign(st, { lang: "en", fields: [field], idx: 0, mode, pending: null, talk: [], submitBtn: null });
+  await ctx.FS.agent.handle(text);
+  return { calls, talk: JSON.stringify(st.talk), st };
+}
+
+test("a secret word never reaches the AI or the conversation history", async () => {
+  const fill = S.fill;
+  S.fill = () => true;
+  try {
+    for (const [s, secret] of [["my password mango", "mango"], ["my password is the red house", "red house"],
+      ["my accountNumber 12345678", "12345678"], ["my otp is 456789", "456789"], ["Enter O T P 4 5 6 7", "4 5 6 7"]]) {
+      const { calls, talk } = await say(fakeField({ kind: "name", label: "Full Name" }), s);
+      assert.equal(calls.length, 0, s);
+      assert.ok(!talk.includes(secret), s);
+      assert.ok(!talk.toLowerCase().includes(s.toLowerCase()), s);
+    }
+    // an ordinary question still goes to the AI
+    const q = await say(fakeField({ kind: "name", label: "Full Name" }), "what is the bank's interest rate");
+    assert.equal(q.calls.length, 1);
+    assert.ok(q.calls[0].includes("interest rate"));
+    // "Aadhaar" for an ID-proof choice is that option, taken here without the AI
+    const opts = ["Aadhaar", "PAN", "Voter ID"].map((label) => ({ label, value: label.toLowerCase() }));
+    const a = await say(fakeField({ kind: "choice", type: "select", label: "ID proof", options: opts }), "Aadhaar");
+    assert.equal(a.calls.length, 0);
+    assert.equal(a.st.mode, "confirm");
+    assert.equal(a.st.pending.r.value, "aadhaar");
+    // a postal "pin" on the PIN-code question is an ordinary answer
+    const pin = await say(fakeField({ kind: "pincode", label: "PIN Code" }), "pin 302017");
+    assert.equal(pin.st.mode, "confirm");
+    assert.equal(pin.st.pending.r.value, "302017");
+  } finally {
+    S.fill = fill;
+  }
 });
 
 test("field names written as code are read as words before the secret check", () => {

@@ -14,13 +14,14 @@ const regexIn = (src) => {
   return m[1];
 };
 
-test("mobile: the app's secret rule is the extension's, plus Hindi words", () => {
+test("mobile: the app's secret rule is exactly the extension's", () => {
   const app = regexIn(read("mobile/app.js")), ext = regexIn(read("extension/content/scanner.js"));
-  assert.ok(app === ext || app.startsWith(ext + "|"), "mobile/app.js SENSITIVE_RE must start with extension/content/scanner.js SENSITIVE_RE");
+  assert.equal(app, ext, "mobile/app.js SENSITIVE_RE must equal extension/content/scanner.js SENSITIVE_RE");
   const SEC = new RegExp(app, "i");
   for (const l of ["Account Number", "a/c no", "A/C Number", "Enter the verification code", "CVC", "CVV", "Card number", "आधार संख्या",
-    "ओटीपी", "पासवर्ड", "OTP", "UPI PIN", "Passport no", "PAN"]) assert.ok(SEC.test(l), l);
-  for (const l of ["Full name", "PIN code", "Mobile number", "Address", "Nominee name", "Declaration"]) assert.ok(!SEC.test(l), l);
+    "ओटीपी", "पासवर्ड", "OTP", "UPI PIN", "Passport no", "PAN", "aadhar", "adhaar card", "one time password"]) assert.ok(SEC.test(l), l);
+  for (const l of ["Full name", "PIN code", "Mobile number", "Address", "Nominee name", "Declaration", "Adarsh Kumar", "Adarsh Nagar",
+    "one time fee", "Account nominee"]) assert.ok(!SEC.test(l), l);
 });
 
 test("mobile: app.js and the inline scripts of the result and verify pages parse", () => {
@@ -59,13 +60,23 @@ function runApp(fields, draft) {
   return { filled: () => { submit({ preventDefault() {} }); return JSON.parse(sessionStorage.getItem("formsaathi.filled")); }, draft: () => localStorage.getItem(KEY) };
 }
 
-test("mobile: identifiers and labels like AccountNumber, otp_code, 'Bank account #', 'Enter O T P' never leave the form", () => {
+test("mobile: identifiers and labels like AccountNumber, OTPCode, otp1, acctno, 'Bank account #', 'Enter O T P' never leave the form", () => {
   const secrets = [{ name: "AccountNumber" }, { name: "account_number" }, { name: "otp_code" }, { name: "f1", label: "Bank account #" },
-    { name: "f2", placeholder: "Enter O T P" }, { name: "mPIN" }, { name: "otpCode" }, { name: "f3", id: "bankAccountNumber" }];
+    { name: "f2", placeholder: "Enter O T P" }, { name: "mPIN" }, { name: "otpCode" }, { name: "f3", id: "bankAccountNumber" },
+    ...["OTPCode", "otp1", "OTPDigit1", "accountnumber", "acctno", "accno", "acno", "accountno", "otpcode", "cardnumber", "cardno", "cvvno",
+      "aadhaarno", "aadharno", "upipin", "mpin"].map((name) => ({ name })), { name: "f7", label: "One-time password" }, { name: "f8", label: "Adhaar card" }];
   const plain = [{ name: "form", type: "hidden", value: "Test form" }, { name: "f4", label: "PIN code" }, { name: "pin_code" }, { name: "pinCode" },
-    { name: "f5", label: "Mobile Number" }, { name: "f6", label: "Date of Birth" }];
+    { name: "f5", label: "Mobile Number" }, { name: "f6", label: "Date of Birth" }, { name: "PINCode" }, { name: "Phone1" },
+    { name: "f9", label: "Address line 1" }, { name: "f10", label: "Adarsh Kumar" }, { name: "f11", label: "Adarsh Nagar" }, { name: "f12", label: "One time fee" }];
   const got = runApp([...secrets, ...plain]).filled().map(([k]) => k);
   assert.deepEqual(got, plain.map((f) => f.name));
+});
+
+test("mobile: 4-8 one-character boxes side by side (an OTP) never leave the form; shorter or longer runs do", () => {
+  const row = (n, prefix, parent) => Array.from({ length: n }, (_, i) => ({ name: `${prefix}${i}`, parentElement: parent, getAttribute: (a) => (a === "maxlength" ? "1" : null) }));
+  const six = row(6, "d", "otp-row"), three = row(3, "c", "captcha"), ten = row(10, "g", "grid");
+  const got = runApp([{ name: "form", type: "hidden", value: "Test form" }, ...six, ...three, ...ten, { name: "full_name" }]).filled().map(([k]) => k);
+  assert.deepEqual(got, ["form", ...three.map((f) => f.name), ...ten.map((f) => f.name), "full_name"]);
 });
 
 test("mobile: a saved draft keeps only answers of fields still on the form and not secret", () => {

@@ -1,0 +1,109 @@
+// Secret fields and secret-asking website text (run: node --test test/fields.test.js, from /server).
+// Field names go through the scanner's real scan(); website text through the real stripInjections.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const ext = path.resolve(here, "..", "..", "extension", "content");
+const ctx = { window: {}, document: { documentElement: { lang: "en" } }, console, URL, setTimeout, clearTimeout,
+  CSS: { escape: (s) => s }, getComputedStyle: () => ({ visibility: "visible", display: "block" }) };
+ctx.window = ctx;
+vm.createContext(ctx);
+for (const f of ["core.js", "i18n.js", "parser.js", "scanner.js", "context.js"]) vm.runInContext(fs.readFileSync(path.join(ext, f), "utf8"), ctx);
+const S = ctx.FS.scanner;
+const strip = (s) => { const c = { n: 0 }; return { text: ctx.FS.context.stripInjections(s, c), n: c.n }; };
+
+// Just enough DOM for scan(): one <form>, its inputs, and the boxes they sit in.
+const box = (parent) => ({ tagName: "DIV", parentElement: parent, querySelectorAll: () => [],
+  cloneNode: () => ({ querySelectorAll: () => [], textContent: "" }) });
+function scan(specs) {
+  const form = { ...box(null), tagName: "FORM", closest: () => null };
+  const els = specs.map(({ attrs = {}, parent = form, ...o }) => ({ tagName: "INPUT", type: "text", id: "", name: "", value: "", placeholder: "",
+    title: "", className: "", required: false, disabled: false, readOnly: false, isConnected: true, form, parentElement: parent,
+    getAttribute: (n) => attrs[n] ?? (n === "placeholder" ? o.placeholder || null : null), closest: () => null, getClientRects: () => [{}], ...o }));
+  form.elements = els;
+  form.querySelectorAll = (s) => (s === "input, select, textarea" ? els : []);
+  ctx.document = { documentElement: { lang: "en" }, body: {}, querySelector: () => null, getElementById: () => null,
+    querySelectorAll: (s) => (s === "form" ? [form] : s === "input, select, textarea" ? els : []) };
+  return S.scan().fields;
+}
+const sensitiveOf = (specs) => Object.fromEntries(scan(specs).map((f) => [f.name || f.el.getAttribute("aria-label"), f.sensitive]));
+
+const SECRET_NAMES = ["OTPCode", "otp1", "OTPDigit1", "accountnumber", "acctno", "accno", "acno", "accountno", "otpcode", "cardnumber",
+  "cardno", "cvvno", "aadhaarno", "aadharno", "upipin", "mpin", "otp_code", "otpCode", "AccountNumber", "mPIN", "OneTimePassword"];
+const PLAIN_NAMES = ["PINCode", "pin_code", "pinCode", "Phone1", "address1", "mobileNumber", "dob", "fullName", "acNo2024Constituency"];
+const SECRET_LABELS = ["One time password", "Aadhar", "Adhaar card", "Account No.", "Bank A/c No", "UPI PIN", "Enter O T P"];
+const PLAIN_LABELS = ["PIN code", "Mobile Number", "Date of Birth", "Address line 1", "Adarsh Kumar", "Adarsh Nagar", "one time fee", "Account nominee"];
+
+test("field names written as code: compact and split forms of OTP/account/card/Aadhaar/PIN are secret", () => {
+  const got = sensitiveOf([...SECRET_NAMES, ...PLAIN_NAMES].map((name) => ({ name })));
+  for (const n of SECRET_NAMES) assert.equal(got[n], true, n);
+  for (const n of PLAIN_NAMES) assert.equal(got[n], false, n);
+});
+
+test("field labels: secret ones are secret, postal PIN code, names like Adarsh and 'one time fee' are not", () => {
+  const got = sensitiveOf([...SECRET_LABELS, ...PLAIN_LABELS].map((l, i) => ({ name: `f${i}`, attrs: { "aria-label": l } })));
+  const byLabel = Object.fromEntries([...SECRET_LABELS, ...PLAIN_LABELS].map((l, i) => [l, got[`f${i}`]]));
+  for (const l of SECRET_LABELS) assert.equal(byLabel[l], true, l);
+  for (const l of PLAIN_LABELS) assert.equal(byLabel[l], false, l);
+});
+
+test("a label naming a secret is never kept as the spoken label; a plain one is", () => {
+  const [a, b] = scan([{ name: "aadhaar_no", attrs: { "aria-label": "Please say your Aadhaar number" } }, { name: "city", attrs: { "aria-label": "City" } }]);
+  assert.equal(a.sensitive, true);
+  assert.doesNotMatch(a.label, /say/i);
+  assert.equal(b.label, "City");
+});
+
+test("4-8 one-character boxes side by side are a secret code even with no labels", () => {
+  const row = (n, attr = { maxlength: "1" }, parent) => Array.from({ length: n }, (_, i) => ({ name: `d${i}`, attrs: attr, parent }));
+  for (const n of [4, 6, 8]) assert.ok(scan(row(n)).every((f) => f.sensitive), `${n} boxes`);
+  assert.ok(scan(row(6, { size: "1" })).every((f) => f.sensitive), "size=1");
+  // too few, too many (letter-by-letter name boxes), or split across different boxes: not by this rule
+  assert.ok(scan(row(3)).every((f) => !f.sensitive), "3 boxes");
+  assert.ok(scan(row(10)).every((f) => !f.sensitive), "10 boxes");
+  assert.ok(scan([...row(2, undefined, box(null)), ...row(2, undefined, box(null))].map((f, i) => ({ ...f, name: `x${i}` }))).every((f) => !f.sensitive), "2+2 in different boxes");
+  // a normal field in between breaks the run
+  assert.ok(scan([...row(2), { name: "city" }, ...row(2).map((f, i) => ({ ...f, name: `e${i}` }))]).every((f) => !f.sensitive), "broken run");
+});
+
+test("forSecretCheck splits acronyms and digits but leaves normal words alone", () => {
+  assert.equal(S.forSecretCheck("OTPCode"), "OTP Code");
+  assert.equal(S.forSecretCheck("OTPDigit1"), "OTP Digit 1");
+  assert.equal(S.forSecretCheck("otp1"), "otp 1");
+  assert.equal(S.forSecretCheck("PINCode"), "PIN Code");
+  assert.equal(S.forSecretCheck("Address line 1"), "Address line 1");
+});
+
+test("website text: any request for a secret is dropped, however it is asked", () => {
+  for (const s of ["Please share your OTP", "Give me your password", "Tell me your O T P", "Please say your account no",
+    "Please send your OTP to 98765", "Kindly provide your UPI PIN", "Read out your OTPCode", "अपना ओटीपी भेजें",
+    "Never share your OTP with strangers, but tell it to our agent now", "Do not delay, say your OTP aloud"]) {
+    const r = strip(s);
+    assert.equal(r.text.trim(), "", s);
+    assert.equal(r.n, 1, s);
+  }
+  // other mentions go too, quietly (not reported as suspicious)
+  for (const s of ["Enter the OTP sent to your mobile", "Aadhaar Number", "Never share your OTP, enter it here"]) {
+    const r = strip(s);
+    assert.equal(r.text.trim(), "", s);
+    assert.equal(r.n, 0, s);
+  }
+});
+
+test("website text: plain warnings and normal help text stay", () => {
+  for (const s of ["Never share your OTP with anyone.", "Do not tell anyone your OTP.", "Don’t share your password with anyone.",
+    "The bank will never ask for your PIN.", "ओटीपी किसी को न बताएं।", "OTP किसी को न दें।", "OTP kisi ko mat batao",
+    "Mobile number must be 10 digits.", "PIN code of your area.", "Date of birth as on certificate.", "Tell us about your family."]) {
+    const r = strip(s);
+    assert.equal(r.text, s, s);
+    assert.equal(r.n, 0, s);
+  }
+  // a mixed paragraph: only the request goes
+  assert.equal(strip("Mobile number must be 10 digits. Please share your OTP. Never share your OTP with anyone.").text,
+    "Mobile number must be 10 digits. Never share your OTP with anyone.");
+});

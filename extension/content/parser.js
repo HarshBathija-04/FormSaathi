@@ -427,7 +427,13 @@
     // "ankit at gmail dot com, nahi, ankit2 at gmail dot com": the last address said is the answer
     // only a word on its own between words is a correction; "ram dot no dot reply" keeps its "no"
     const said = s.split(/(?<=^\s*|[a-z0-9]\s+)(?:nahi|nahin|no|not|galat|sorry)(?=\s+[a-z0-9]|\s*$)/);
-    if (said.length > 1) s = said.reverse().find((x) => x.includes("@")) || s;
+    if (said.length > 1) {
+      // "ram@example.com sorry ravi": a half-said new try means ask again, never fall back to the old one;
+      // "ram@example.com nahi" with nothing after keeps the address (nothing new was said)
+      const latest = said.map((x) => x.trim()).filter(Boolean).pop();
+      if (latest && !latest.includes("@")) return "";
+      s = said.reverse().find((x) => x.includes("@")) || s;
+    }
     // drop a lead-in before the address ("my email is", "mera email id hai", "it's")
     const at = s.indexOf("@");
     if (at > 0) {
@@ -559,11 +565,13 @@
     if (kind === "email") {
       // an address already written out ("ram.no.reply@example.com") is kept whole: hide it from the spoken-word fixes
       // behind a placeholder, let the correction words pick the latest try, then take that try's written address if any
+      // the placeholder uses private-use chars, stripped from the input first, so user text can never forge one
       const typed = [];
-      const said = spokenEmail(norm(text).replace(/(?<![a-z0-9._%+-])[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/g,
-        (a) => ` qzq${typed.push(a) - 1}qzq@qzq `));
-      const hit = [...said.matchAll(/qzq(\d+)qzq@qzq/g)].pop();
-      const e = hit ? typed[hit[1]] : said;
+      const said = spokenEmail(norm(text).replace(/[]/g, "")
+        .replace(/(?<![a-z0-9._%+-])[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/g, (a) => ` q${typed.push(a) - 1}q@q `)); // letter edges: the correction split looks for [a-z0-9]
+      const hit = [...said.matchAll(/(\d+)/g)].pop();
+      const e = hit ? typed[Number(hit[1])] : said;
+      if (typeof e !== "string") return { ok: false };
       const m = e.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/);
       // read back the way people say it: "pooja at the rate gmail dot com" (digits one by one)
       if (m) {

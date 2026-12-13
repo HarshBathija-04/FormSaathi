@@ -363,3 +363,22 @@ test("email: a written address is kept whole; broken addresses are refused", () 
   assert.equal(X("ram@example.com nahi").value, "ram@example.com");
   for (const t of [".ram@example.com", "ram.@example.com", "ram..x@example.com", "ram dot at gmail dot com"]) assert.equal(X(t).ok, false, t);
 });
+
+test("email: a half-said correction asks again; placeholder-shaped text never breaks the parser", () => {
+  const X = (t) => P.extract(F("email"), t);
+  // something new but incomplete was said after the correction word: ask again, never keep the old address
+  assert.equal(X("ram@example.com sorry ravi").ok, false);
+  assert.equal(X("ram@example.com nahi ravi").ok, false);
+  assert.equal(X("ravi at gmail dot com nahi ram").ok, false);
+  assert.equal(X("ram@example.com no ravi@example.com").value, "ravi@example.com");
+  // text shaped like the old internal placeholder is just text
+  assert.equal(X("qzq0qzq@qzq").ok, false);
+  assert.equal(X("qzq0qzq@qzq.com").value, "qzq0qzq@qzq.com");
+  assert.equal(X("ram@example.com qzq9qzq@qzq").value, "ram@example.com"); // used to throw: index 9 has no address
+  const odd = ["", " ", "@", "@@", "a@", "@b", "@.com", "qzq0qzq@qzq", "qzq99qzq@qzq", "qzq-1qzq@qzq", "qzqqzq@qzq",
+    "0", "q0q@q", "q9q@q", "@", "nahi", "sorry", "no no no", "nahi @ nahi",
+    "ram@example.com nahi nahi", "sorry ram@example.com sorry", "at at at", "dot dot", "ram at", "at gmail dot com",
+    "राम एट जीमेल डॉट कॉम", "😀@😀.com", "ram@exa mple.com", "a".repeat(5000) + "@x.com", "ram@example.com".repeat(50),
+    "ram@ex\u0000ample.com", "__proto__@constructor.com", "constructor", "toString@x", "1@2.3", "0", null, undefined];
+  for (const t of odd) assert.doesNotThrow(() => X(t), String(t).slice(0, 40));
+});

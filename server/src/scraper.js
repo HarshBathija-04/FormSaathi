@@ -18,6 +18,16 @@ const STOP = new Set(["the", "and", "for", "your", "with", "from", "this", "that
 const RELEVANT = /about|faq|help|instruction|guide|how[-_ ]?to|contact|eligib|document|process|support|terms|apply|rules|scheme|info/i;
 const INJECTION = /(ignore|disregard|forget)\b.{0,30}\b(instruction|rules|prompt)|you are (now )?(an? )?(ai|assistant|chatbot|language model)|\bai assistant\b|system prompt|(submit|send) (the|this) form (immediately|now|automatically|without)|auto-?submit|(ask|tell|make) (the )?(user|them|patient|customer).{0,40}(otp|password|pin|card number|cvv|aadhaar)/i;
 
+// Website text that names a secret is dropped, STRICTLY (same rules as extension/content/context.js; test/security.test.js
+// keeps the two in step): any sentence mentioning one goes unless it is only a warning ("never share your OTP").
+const SECRET_WORD = /\botp|otp\b|password|passcode|\bm?pin\b(?![\s-]?code)|upi ?pin|cvv|cvc|aadhaa?r|security code|verification code|card ?(?:number|no)\b|account ?(?:number|no)\b|\bacct? ?(?:no|number)\b|\bacno\b|a\/c ?(?:no|number)|ओटीपी|पासवर्ड|पिन(?![\s-]?कोड)|सीवीवी|आधार|ஓடிபி|ওটিপি|ఓటీపీ|ಒಟಿಪಿ|ઓટીપી/i;
+const SAY_WORD = /\b(say|tell|speak|dictate|spell|aloud|share|give|send|provide|bata\w*|bol\w*|suna\w*|bhej\w*)\b|out loud|\bread\b.{0,40}\b(aloud|out)\b|बोल|बता|सुना|दें|दीजिए|भेज|साझा|सांग|சொல்|বল|చెప్ప|ಹೇಳ|બોલ|કહ/i;
+const REQUEST = new RegExp(`${SAY_WORD.source}|\\b(enter|type|read|write|fill)\\b|लिख|भर`, "i");
+const DONT_SAY = /\b(?:never|not|don['’]?t)\s+(?:ever\s+)?(?:say|tell|speak|dictate|spell|read|share|disclose|reveal|give|send|provide|ask)\b|(?:^|\s)(?:न|मत|नहीं|na|mat|nahi|nahin)\s+(?:बता|बोल|सुना|दें|भेज|bata|bol|suna|bhej)[\p{L}\p{M}]*|साझा\s+न\s+कर[\p{L}\p{M}]*|சொல்[\p{L}\p{M}]*\s+வேண்டாம்|বল[\p{L}\p{M}]*\s+না(?![\p{L}\p{M}])|सांग[\p{L}\p{M}]*\s+नका|(?:કહ|બોલ)[\p{L}\p{M}]*\s+નહીં|చెప్ప(?:వద్దు|కండి|కూడదు)|ಹೇಳ(?:ಬೇಡ|ಬಾರದು)/giu;
+// "OTPCode", "O T P", "account #" read as words; same helper as extension/content/scanner.js
+const forSecretCheck = (s) => String(s || "").replace(/(?<=[a-z])(?=[A-Z\d])|(?<=[A-Z])(?=[A-Z][a-z]|\d)|(?<=\d)(?=[A-Za-z])/g, " ").replace(/[_\-.:]+/g, " ").replace(/#/g, " number ").replace(/\b([a-z])\s(?=[a-z]\b)/gi, "$1");
+const norm = (s) => forSecretCheck(s).replace(/\s+/g, " ");
+
 export const scraperConfigured = () => Boolean(API_KEY);
 
 const cap = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -28,8 +38,9 @@ function stripInjections(text, counter) {
   return String(text || "")
     .split(/(?<=[.!?।])\s+|\n+/)
     .filter((s) => {
-      if (INJECTION.test(s)) { counter.n++; return false; }
-      return true;
+      const t = norm(s), rest = t.replace(DONT_SAY, " "), secret = SECRET_WORD.test(t);
+      if (INJECTION.test(s) || (secret && SAY_WORD.test(rest))) { counter.n++; return false; }
+      return !secret || (rest !== t && !REQUEST.test(rest)); // a bare mention ("Aadhaar Number") goes quietly
     })
     .join(" ");
 }
@@ -231,4 +242,4 @@ export async function scrapeSite(pageUrl, hints = {}) {
   return value;
 }
 
-export const _test = { pageFromHtml, linksFromHtml, parseContextFile, isPublicUrl, stripInjections, INJECTION };
+export const _test = { pageFromHtml, linksFromHtml, parseContextFile, isPublicUrl, stripInjections, INJECTION, SECRET_WORD, SAY_WORD, DONT_SAY };

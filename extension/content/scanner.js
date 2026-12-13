@@ -5,10 +5,10 @@
 
   const SKIP_TYPES = new Set(["hidden", "submit", "button", "reset", "image", "file", "range", "color", "search"]);
   // OTP as written in Hindi/Marathi, Tamil, Bengali, Telugu, Kannada, Gujarati; a postal "PIN code" is not a secret
-  const SENSITIVE_RE = /password|passcode|\botp\b|one[- ]?time|\bm?pin\b(?![\s-]?code)|cvv|cvc|card ?(number|no)|debit card|credit card|(?<![a-z])a+dh?a+r|आधार|\buid\b|\bpan\b|ssn|social security|account (number|no)|a\/c ?(no|number)|verification code|security code|code sent|\babha\b|passport|ओटीपी|ஓடிபி|ওটিপি|ఓటీపీ|ಒಟಿಪಿ|ઓટીપી|पासवर्ड|पिन(?![\s-]?कोड)/i;
+  const SENSITIVE_RE = /password|passcode|\botp|otp\b|one[- ]?time ?(password|pin|code|otp)|\bm?pin\b(?![\s-]?code)|upi ?pin|cvv|cvc|card ?(number|no)\b|debit card|credit card|(?<![a-z])a+dh?a+r(?!sh)|आधार|\buid\b|\bpan\b|ssn|social security|account ?(number|no)\b|\bacct? ?(no|number)\b|\bacno\b|a\/c ?(no|number)|verification code|security code|code sent|\babha\b|passport|ओटीपी|ஓடிபி|ওটিপি|ఓటీపీ|ಒಟಿಪಿ|ઓટીપી|पासवर्ड|पिन(?![\s-]?कोड)/i;
 
-  // Names written as code ("AccountNumber", "otp_code", "Bank account #", "Enter O T P") are read as words first.
-  const forSecretCheck = (s) => String(s || "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_\-.:]+/g, " ").replace(/#/g, " number ").replace(/\b([a-z])\s(?=[a-z]\b)/gi, "$1");
+  // Names written as code ("AccountNumber", "OTPCode", "otp1", "otp_code", "Bank account #", "Enter O T P") are read as words first.
+  const forSecretCheck = (s) => String(s || "").replace(/(?<=[a-z])(?=[A-Z\d])|(?<=[A-Z])(?=[A-Z][a-z]|\d)|(?<=\d)(?=[A-Za-z])/g, " ").replace(/[_\-.:]+/g, " ").replace(/#/g, " number ").replace(/\b([a-z])\s(?=[a-z]\b)/gi, "$1");
 
   const clean = (s) => String(s || "").replace(/[*:]+/g, " ").replace(/\s+/g, " ").trim();
   const ownHost = (el) => el.closest && el.closest("#formsaathi-root");
@@ -213,10 +213,17 @@
       f.sensitive = f.type === "password" || /^cc-|one-time-code/.test(f.el.getAttribute("autocomplete") || "") ||
         SENSITIVE_RE.test(hay) || extra.has(f.id.toLowerCase()) || extra.has(f.name.toLowerCase());
       // a label that carries a planted instruction ("say your OTP out loud") is never asked aloud
-      const planted = { n: 0 };
+      // (any label naming a secret is dropped too, even quietly: such a field is never asked aloud either)
+      const planted = { n: 0 }, was = f.label;
       f.label = untrusted(f.label, planted); f.help = untrusted(f.help);
-      if (planted.n) { f.sensitive = true; f.label = f.label || clean(f.name || f.id); }
+      if (planted.n || f.label !== was) { f.sensitive = true; f.label = f.label || clean(forSecretCheck(f.name || f.id)); }
       (f.options || []).forEach((o) => { o.label = untrusted(o.label); });
+    }
+    // a code split into 4-8 one-character boxes side by side (an OTP) is secret even with no labels at all
+    const oneChar = (f) => f.el.getAttribute("maxlength") === "1" || f.el.getAttribute("size") === "1";
+    for (let i = 0, j; i < fields.length; i = Math.max(j, i + 1)) {
+      for (j = i; j < fields.length && oneChar(fields[j]) && fields[j].container === fields[i].container;) j++;
+      if (j - i >= 4 && j - i <= 8) fields.slice(i, j).forEach((f) => { f.sensitive = true; });
     }
     return { root, fields, submit: findSubmit(root) };
   }
