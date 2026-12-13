@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#034F46">
+<meta name="theme-color" content="#FFFFEB">
 <title>Scan a paper form · FormSaathi</title>
 <link rel="manifest" href="/app/manifest.json">
-<link rel="icon" href="/app/icon.svg">
+<link rel="icon" href="/app/icon-192.png">
 <link rel="stylesheet" href="/app/app.css">
 </head>
 <body>
-<header><a href="/app/" id="back" aria-label="Back">‹</a><h1 id="h">Scan a paper form</h1></header>
+<header><a href="/app/" id="back" aria-label="Back">‹</a><img class="mark" src="/app/icon-192.png" alt=""><h1 id="h">Scan a paper form</h1></header>
 <main id="main">
   <div id="pick">
     <p class="lead">Take a clear photo of the whole form, in good light. FormSaathi turns it into questions and asks them out loud.<br>फ़ॉर्म की साफ़ फ़ोटो लें।</p>
     <label class="card" for="cam" style="margin:0 0 14px;font-weight:400"><div class="ic">📷</div><div><b>Take a photo</b><span>फ़ोटो लें</span></div></label>
     <input type="file" id="cam" accept="image/*" capture="environment" hidden>
-    <button class="card" id="sample" style="width:100%;border:0;font:inherit;text-align:left"><div class="ic">📄</div><div><b>Use the sample paper form</b><span>Works without a camera or internet AI</span></div></button>
-    <p class="lead" style="font-size:14px">The photo is only used to read the questions. It is not saved. <a href="/app/paper-form" target="_blank">Print the sample paper form</a></p>
+    <button class="card" id="sample" style="width:100%;font:inherit;text-align:left"><div class="ic">📄</div><div><b>Use the sample paper form</b><span>Works without a camera or internet AI</span></div></button>
+    <p class="foot">The photo is only used to read the questions. It is not saved. <a href="/app/paper-form" target="_blank">Print the sample paper form</a></p>
   </div>
   <p id="status" class="hint" hidden></p>
 </main>
