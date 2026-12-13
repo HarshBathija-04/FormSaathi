@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFEB">
+<title>Explain a document · FormSaathi</title>
+<link rel="manifest" href="/app/manifest.json">
+<link rel="icon" href="/app/icon-192.png">
+<link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+<header><a href="/app/" id="back" aria-label="Back">‹</a><img class="mark" src="/app/icon-192.png" alt=""><h1>Explain a document</h1></header>
+<main id="main">
+  <p class="lead">Got a letter, bill or notice you can't read easily? Take a photo. FormSaathi explains it in plain words and reads it out.<br>कोई चिट्ठी या बिल समझ नहीं आ रहा? फ़ोटो लें, हम आसान भाषा में समझाएँगे।</p>
+  <label for="lang">Explain in</label>
+  <select id="lang">
+    <option value="hi" data-tts="hi-IN">हिन्दी (Hindi)</option><option value="en" data-tts="en-IN">English</option>
+    <option value="hinglish" data-tts="en-IN">Hinglish</option><option value="mr" data-tts="mr-IN">मराठी</option>
+    <option value="bn" data-tts="bn-IN">বাংলা</option><option value="ta" data-tts="ta-IN">தமிழ்</option>
+    <option value="te" data-tts="te-IN">తెలుగు</option><option value="kn" data-tts="kn-IN">ಕನ್ನಡ</option><option value="gu" data-tts="gu-IN">ગુજરાતી</option>
+  </select>
+  <label class="card" for="cam" style="margin:18px 0 14px;font-weight:400"><div class="ic">📷</div><div><b>Take a photo of the document</b><span>दस्तावेज़ की फ़ोटो लें</span></div></label>
+  <input type="file" id="cam" accept="image/*" capture="environment" hidden>
+  <p class="foot">The photo is only used to explain it to you. It is not saved.</p>
+  <p id="status" class="hint" hidden></p>
+  <section id="out" hidden>
+    <h2 id="title"></h2>
+    <p id="summary" style="font-size:19px"></p>
+    <div id="pointsWrap"><h3 style="font:500 22px var(--serif);margin:18px 0 6px">Important</h3><ul id="points"></ul></div>
+    <div id="todoWrap"><h3 style="font:500 22px var(--serif);margin:18px 0 6px">What you need to do</h3><ul id="todo"></ul></div>
+    <button class="btn" id="speak">🔊 Read it out again</button>
+    <button class="btn alt" id="again">Explain another document</button>
+  </section>
+</main>
+<script>
+  if (sessionStorage.getItem("formsaathi.kiosk") === "1") document.getElementById("back").href = "/app/kiosk";
+  const $ = (id) => document.getElementById(id);
+  const saved = localStorage.getItem("formsaathi.lang");
+  if (saved && $("lang").querySelector(`option[value="${CSS.escape(saved)}"]`)) $("lang").value = saved;
+  const say = (t) => { $("status").hidden = !t; $("status").textContent = t; };
+  let speech = "";
+  function readOut() {
+    if (!window.speechSynthesis || !speech) return;
+    speechSynthesis.cancel();
+    const locale = $("lang").selectedOptions[0].dataset.tts;
+    // sentence by sentence: Chrome stops very long utterances part-way
+    speech.split(/(?<=[.!?।])\s+/).forEach((part) => {
+      const u = new SpeechSynthesisUtterance(part);
+      u.lang = locale; u.rate = 0.95;
+      speechSynthesis.speak(u);
+    });
+  }
+  const fill = (id, items) => { $(id).replaceChildren(...items.map((x) => Object.assign(document.createElement("li"), { textContent: x }))); $(id + "Wrap").hidden = !items.length; };
+  $("cam").onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    $("out").hidden = true;
+    say("Reading your document… पढ़ रहे हैं…");
+    try {
+      const res = await fetch("/api/explain", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: await shrink(file), lang: $("lang").value }) }).then((r) => r.json());
+      if (res.error === "no-llm") return say("Explaining documents needs the AI key on the server.");
+      if (res.error || !res.summary) return say("Couldn't read that photo. Try again with the whole page in view and good light.");
+      say("");
+      $("title").textContent = res.title || "Your document";
+      $("summary").textContent = res.summary;
+      fill("points", res.points);
+      fill("todo", res.todo);
+      $("out").hidden = false;
+      speech = [res.title, res.summary, ...res.points, ...res.todo].filter(Boolean).join(". ");
+      readOut();
+    } catch { say("Couldn't reach FormSaathi. Check the internet and try again."); }
+    e.target.value = "";
+  };
+  $("speak").onclick = readOut;
+  $("again").onclick = () => { speechSynthesis?.cancel(); $("out").hidden = true; $("cam").click(); };
+</script>
+<script src="/app/app.js"></script>
+</body>
+</html>

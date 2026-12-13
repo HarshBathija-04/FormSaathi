@@ -11,7 +11,8 @@ import { fileURLToPath } from "node:url";
 import { summarize, llmConfigured, modelName } from "./summarizer.js";
 import { scrapeSite, scraperConfigured } from "./scraper.js";
 import { converse } from "./converse.js";
-import { digitize } from "./digitize.js";
+import { digitize, explainDoc } from "./digitize.js";
+import { sign, verify, publicKeyPem } from "./sign.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, "..", "..");
@@ -125,17 +126,30 @@ async function apiHandler(req, res) {
   }
 
   // A photo of a paper form → its questions (kiosk and app "scan a paper form"). The photo is not kept.
-  if (pathname === "/api/digitize" && req.method === "POST") {
+  // "Explain this document" works the same way: photo in, plain-language explanation out, nothing kept.
+  if ((pathname === "/api/digitize" || pathname === "/api/explain") && req.method === "POST") {
     const ip = req.socket.remoteAddress || "";
     const n = (hits.get(ip) || 0) + 1;
     hits.set(ip, n);
     if (n > SUMMARIZE_PER_MIN) return send(res, 429, JSON.stringify({ error: "Too many requests, try again in a minute" }), MIME[".json"], CORS);
     try {
-      return send(res, 200, JSON.stringify(await digitize(await readJson(req, 6_000_000))), MIME[".json"], CORS);
+      const body = await readJson(req, 6_000_000);
+      return send(res, 200, JSON.stringify(await (pathname === "/api/explain" ? explainDoc(body) : digitize(body))), MIME[".json"], CORS);
     } catch (err) {
       return send(res, 400, JSON.stringify({ error: String(err.message || err) }), MIME[".json"], CORS);
     }
   }
+
+  // Signs or checks a filled form's SHA-256 fingerprint (never the answers themselves).
+  if ((pathname === "/api/sign" || pathname === "/api/verify") && req.method === "POST") {
+    try {
+      const body = await readJson(req, 4000);
+      return send(res, 200, JSON.stringify(pathname === "/api/sign" ? sign(body) : verify(body)), MIME[".json"], CORS);
+    } catch (err) {
+      return send(res, 400, JSON.stringify({ error: String(err.message || err) }), MIME[".json"], CORS);
+    }
+  }
+  if (pathname === "/api/public-key") return send(res, 200, publicKeyPem, "text/plain; charset=utf-8", CORS);
 
   if (pathname === "/api/summarize" && req.method === "POST") {
     // shortcut: per-socket-IP fixed window; behind a proxy every user shares one IP (raise SUMMARIZE_PER_MIN there)

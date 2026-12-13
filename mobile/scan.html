@@ -39,23 +39,6 @@
   ] };
   const say = (t) => { $("status").hidden = !t; $("status").textContent = t; };
 
-  // phone photos are large: shrink to 1600px JPEG before upload
-  function shrink(file) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => {
-        const k = Math.min(1, 1600 / Math.max(img.width, img.height));
-        const c = document.createElement("canvas");
-        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(img.src);
-        resolve(c.toDataURL("image/jpeg", 0.85));
-      };
-      img.onerror = reject;
-      img.src = URL.createObjectURL(file);
-    });
-  }
-
   $("cam").onchange = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -64,11 +47,37 @@
       const res = await fetch("/api/digitize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image: await shrink(file) }) }).then((r) => r.json());
       if (res.error === "no-llm") return say("Reading photos needs the AI key on the server. Use the sample paper form instead.");
       if (res.error || !res.fields?.length) return say("Couldn't read the questions on that photo. Try again with the whole form in view and good light.");
+      saveTemplate(res);
       build(res);
     } catch { say("Couldn't reach FormSaathi. Check the internet and try again."); }
     e.target.value = "";
   };
   $("sample").onclick = () => build(SAMPLE);
+
+  // Only the blank form (title and questions) is kept on this device, so it can be filled again without
+  // another photo. Answers are never saved here. Not on the shared kiosk screen.
+  const ON_KIOSK = sessionStorage.getItem("formsaathi.kiosk") === "1";
+  const saved = () => { try { return JSON.parse(localStorage.getItem("formsaathi.templates") || "[]"); } catch { return []; } };
+  function saveTemplate(t) {
+    if (ON_KIOSK) return;
+    const list = saved().filter((x) => x.title !== t.title);
+    list.unshift({ title: t.title, fields: t.fields });
+    localStorage.setItem("formsaathi.templates", JSON.stringify(list.slice(0, 5)));
+  }
+  if (!ON_KIOSK && saved().length) {
+    const box = document.createElement("div");
+    box.innerHTML = '<p class="lead" style="margin-top:22px">Forms you scanned before (questions only, no answers):</p>';
+    saved().forEach((t) => {
+      const b = document.createElement("button");
+      b.className = "card"; b.style.cssText = "width:100%;font:inherit;text-align:left";
+      b.innerHTML = '<div class="ic">🗂️</div><div><b></b><span></span></div>';
+      b.querySelector("b").textContent = t.title;
+      b.querySelector("span").textContent = `${t.fields.length} questions`;
+      b.onclick = () => build(t);
+      box.appendChild(b);
+    });
+    $("pick").appendChild(box);
+  }
 
   function build({ title, fields }) {
     say("");

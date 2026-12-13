@@ -19,6 +19,9 @@ services:
         sync: false
       - key: SCRAPINGDOG_API_KEY
         sync: false
+      # Ed25519 private key (PEM) that signs filled forms; without it signatures reset on each deploy
+      - key: FORMSAATHI_SIGNING_KEY
+        sync: false
       # public addresses (Render's fromService "host" is the private-network name, which browsers can't reach)
       - key: BANK_URL
         value: https://formsaathi-bank.onrender.com

@@ -18,3 +18,15 @@ To print with no dialog and lock the screen to FormSaathi, start Chrome like thi
     chrome.exe --kiosk --kiosk-printing --use-fake-ui-for-media-stream http://localhost:8080/app/kiosk
 
 `--kiosk-printing` sends the page straight to the default printer. `--use-fake-ui-for-media-stream` allows the mic without a prompt; use it only on a dedicated kiosk machine.
+
+## Explain a document
+
+`explain.html`: photograph a letter, bill or notice; `/api/explain` (Groq vision) explains it in plain words in the chosen language (what it is, key amounts and dates, what to do) and reads it aloud. The photo is not stored.
+
+## Digital signature
+
+`done.html` computes a SHA-256 fingerprint of exactly what is printed (form title, each question and answer) in the browser and sends only that fingerprint to `/api/sign`, which signs `fingerprint.time` with an Ed25519 key (`server/src/sign.js`). The signature block is printed with the form. "Check signature" recomputes the fingerprint and calls `/api/verify`; "Try changing an answer" lets you edit a value to show that the check then fails. The public key is at `/api/public-key`. Set `FORMSAATHI_SIGNING_KEY` (an Ed25519 private key in PEM) on the server so signatures survive restarts; without it a new key is made at every start.
+
+## What is stored
+
+Scanned forms keep only the blank template (title and questions) on the device, for reuse; never on the kiosk. Answers live only in the tab's sessionStorage until the result page, and the kiosk wipes them after printing or 2 idle minutes.
