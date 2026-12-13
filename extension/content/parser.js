@@ -557,9 +557,13 @@
       return { ok: true, value, display, speak: `${spellDigits(d.d)}, ${MONTH_EN[d.m - 1]}, ${spellDigits(d.y)}`, digits: true };
     }
     if (kind === "email") {
-      // an address already written out ("ram.no.reply@example.com") is taken as it is, before any spoken-word fixes
-      const typed = norm(text).match(/(?<![a-z0-9._%+-])[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/g);
-      const e = typed ? typed[typed.length - 1] : spokenEmail(text);
+      // an address already written out ("ram.no.reply@example.com") is kept whole: hide it from the spoken-word fixes
+      // behind a placeholder, let the correction words pick the latest try, then take that try's written address if any
+      const typed = [];
+      const said = spokenEmail(norm(text).replace(/(?<![a-z0-9._%+-])[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/g,
+        (a) => ` qzq${typed.push(a) - 1}qzq@qzq `));
+      const hit = [...said.matchAll(/qzq(\d+)qzq@qzq/g)].pop();
+      const e = hit ? typed[hit[1]] : said;
       const m = e.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/);
       // read back the way people say it: "pooja at the rate gmail dot com" (digits one by one)
       if (m) {
