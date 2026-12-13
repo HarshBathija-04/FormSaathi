@@ -124,7 +124,9 @@
     if (f.type === "radio" || f.type === "select") return "choice";
     if (f.type === "checkbox") return "check";
     if (f.type === "date" || /(?<![a-z])(date|dob)(?![a-z])|date ?of ?birth|birth ?date|birthday|tithi|तारीख|जन्म ?तिथि/.test(s)) return "date";
-    if (f.type === "email" || /e-?mail/.test(s) || /e-?mail|\S@\S/.test(hints)) return "email";
+    // "Check-In Code (as received on email)" asks for a code: email only as the way something arrived is not the answer
+    const asked = s.replace(/\([^)]*\)/g, " ").replace(/\b(?:sent|received|mailed|delivered|shared)\s+(?:on|to|via|by|in|through)\s+(?:your\s+|the\s+|registered\s+)?e-?mail\b/g, " ");
+    if (f.type === "email" || /e-?mail/.test(/[a-z]/.test(asked) ? asked : s) || /e-?mail|\S@\S/.test(hints)) return "email";
     if (f.type === "tel" || /\btel\b|mobile|phone/.test(hints)) return "phone";
     if (f.type === "tel" || /mobile|phone|contact (no|number)|whatsapp/.test(s)) return "phone";
     if (/pin\s?code|postal|zip/.test(s)) return "pincode";

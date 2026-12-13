@@ -313,6 +313,12 @@ test("scanner rules: field types, the submit button, and spoken email/phone fixe
   assert.equal(K("Date of birth"), "date");
   assert.equal(K("DOB"), "date");
   assert.equal(K("Place of Birth"), "text");
+  // a code that arrived by email is a code, not an email address
+  assert.equal(K("Team Check-In Code (as received on email)"), "text");
+  assert.equal(K("OTP sent to your email"), "text");
+  assert.equal(K("Email ID of Team Leader (Team Lead Only)"), "email");
+  assert.equal(K("Email (optional)"), "email");
+  assert.equal(K("(Email)"), "email");
   // submit: "Submit" wins over "Send OTP"; hidden, disabled, coupon and draft buttons are never pressed
   ctx.getComputedStyle = () => ({ visibility: "visible", display: "block" });
   const root = { tagName: "FORM" };
