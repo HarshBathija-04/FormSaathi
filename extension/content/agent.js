@@ -49,7 +49,7 @@
     return true;
   }
   const visible = (f) => S.isVisible(f.type === "radio" ? f.els[0] : f.el);
-  const askable = (f) => !f.sensitive && visible(f) && conditionHolds(f);
+  const askable = (f) => !f.sensitive && visible(f) && !(f.type !== "radio" && f.el.disabled) && conditionHolds(f);
 
   // "Do you agree?" is only for a declaration or terms box. A box like "Sports" under "Hobbies"
   // is asked as "Hobbies: Sports? Say yes or no."
@@ -153,7 +153,7 @@
   // Speaking and listening never overlap: every new prompt cancels the previous speech and recognition.
   async function prompt(text, { listen = true, silence = false, show = "", kind = "", title = "" } = {}) {
     const my = ++st.turn;
-    if (!silence) { st.lastPrompt = text; remember("assistant", text); }
+    if (!silence) { st.lastPrompt = text; st.lastShow = show || text; remember("assistant", text); }
     voice.abort();
     ui.quick(listen ? quickReplies() : []);
     ui.say(show || text, { kind, title });
@@ -213,13 +213,13 @@
     // they spoke, but the words couldn't be made out (noise, a soft voice): ask again, kindly
     if (err === "unclear") {
       st.silence++;
-      if (st.silence <= 3) return prompt(`${T("didntHear")} ${st.lastPrompt}`, { silence: true });
+      if (st.silence <= 3) return prompt(`${T("didntHear")} ${st.lastPrompt}`, { silence: true, show: `${T("didntHear")} ${st.lastShow}` });
       st.silence = 0;
       return prompt(T("typeOffer"));
     }
     if (err === "no-speech" || err === "aborted") {
       st.silence++;
-      if (st.silence <= 2) return prompt(T("silence", { q: st.lastPrompt }), { silence: true });
+      if (st.silence <= 2) return prompt(T("silence", { q: st.lastPrompt }), { silence: true, show: T("silence", { q: st.lastShow }) });
       st.silence = 0;
       return pause();
     }
@@ -337,8 +337,8 @@
 
   // ---------- one field ----------
   function answer(f, text, alts, confidence) {
-    if (/\d[\d\s-]{10,}\d/.test(text) && text.replace(/\D/g, "").length >= 11 && f.kind !== "phone") {
-      return prompt(T("typeOffer"), { kind: "lock" }); // looks like an ID/card number: not handled by voice
+    if (/\d[\d\s-]{9,}\d/.test(text) && text.replace(/\D/g, "").length >= 11 && f.kind !== "phone") {
+      return prompt(T("notHereSpoken"), { kind: "lock" }); // looks like an ID/card number: not handled by voice
     }
     if (confidence > 0 && confidence < 0.35 && f.kind !== "choice") return fail();
     // a free-text box takes anything, so a question or "I'm not sure" would be written in as the answer
@@ -356,14 +356,17 @@
     st.pending = { f, r, prev: snapshot(f) };
     S.fill(f, r.value);
     st.mode = "confirm";
-    return prompt(confirmLine(f, r));
+    return askConfirm(f, r);
   }
 
   // "Sports: Yes. Is that right?" — a tick box is read back as yes / no, never as "✔"
-  function confirmLine(f, r) {
-    const spoken = f.kind === "check" ? (YESNO[st.lang] || YESNO.en)[r.value ? 0 : 1] : r.speak;
+  function confirmLine(f, r, screen = false) {
+    const spoken = f.kind === "check" ? (YESNO[st.lang] || YESNO.en)[r.value ? 0 : 1] : screen ? r.display ?? r.speak : r.speak;
     return T("confirm", { label: labelOf(f), value: spoken });
   }
+  // "1 2, March, 1 9 9 0" is for the voice; the screen shows "12 March 1990"
+  const askConfirm = (f, r, pre = "", post = "") => prompt([pre, confirmLine(f, r), post].filter(Boolean).join(" "),
+    { show: [pre, confirmLine(f, r, true), post].filter(Boolean).join(" ") });
   function confirmReply(f, text, alts) {
     const rest = P.norm(text).replace(/[.]/g, " ").split(" ").filter((w) => w && !P.isYes(w) && !P.isNo(w) && !FILLER.has(w)).join(" ");
     if (rest.length > 1 && f.kind !== "check") {
@@ -371,7 +374,7 @@
       if (r.ok && r.value !== st.pending.r.value) { // self-correction: "nahi, 35 nahi, 53"
         st.pending.r = r;
         S.fill(f, r.value);
-        return prompt(confirmLine(f, r));
+        return askConfirm(f, r);
       }
     }
     if (P.isYes(text)) {
@@ -387,7 +390,7 @@
       if (f.kind === "name") return prompt(`${T("ok")} ${backLine(f)} ${T("spellHint")}`);
       return prompt(`${T("ok")} ${questionFor(f)}`);
     }
-    return viaAI(f, text, () => prompt(`${confirmLine(f, st.pending.r)} ${T("fillCheck")}`));
+    return viaAI(f, text, () => askConfirm(f, st.pending.r, "", T("fillCheck")));
   }
 
   // ---------- AI understanding (FormSaathi server) ----------
@@ -434,7 +437,7 @@
   }
   // say a reply, then pick up exactly where the conversation was
   function replyThenContinue(line, f) {
-    if (st.mode === "confirm" && st.pending) return prompt(`${line} ${confirmLine(f, st.pending.r)}`);
+    if (st.mode === "confirm" && st.pending) return askConfirm(f, st.pending.r, line);
     if (st.mode === "ask" && f) return prompt(`${line} ${backLine(f)}`);
     if (st.mode === "review") return prompt(`${line} ${T("submitAsk")}`);
     if (st.mode === "askStart") return prompt(`${line} ${T("startPrompt")}`);
@@ -467,7 +470,7 @@
           if (!r.ok) return fail(r.reason, f, r);
           st.pending.r = r;
           S.fill(f, r.value);
-          return prompt(confirmLine(f, r));
+          return askConfirm(f, r);
         }
         return accept(f, P.extract(f, ai.value));
       case "question": case "chat":
@@ -692,6 +695,7 @@
   }
 
   function ask(f) {
+    if (f.type === "select") f.options = S.selectOptions(f.el); // filled in after an earlier answer (State → District)
     st.mode = "ask";
     st.fails = 0;
     if (st.history[st.history.length - 1] !== st.idx) st.history.push(st.idx);
@@ -850,11 +854,11 @@
     const f = cur();
     if (st.mode === "sensitive" && f) return askSensitive(f, st.sensitiveBack);
     if (st.mode === "ask" && f) return ask(f);
-    if (st.mode === "confirm" && st.pending) return prompt(confirmLine(f, st.pending.r));
+    if (st.mode === "confirm" && st.pending) return askConfirm(f, st.pending.r);
     if (st.mode === "review") return goReview();
     if (st.mode === "askLang") return prompt(langQuestion());
     if (st.mode === "loading") return startSession(true); // paused while the site was being read
-    return prompt(st.lastPrompt || T("startPrompt"));
+    return prompt(st.lastPrompt || T("startPrompt"), { show: st.lastShow }); // the screen shows "12 March 1990", not the spoken digits
   }
 
   function pause() {

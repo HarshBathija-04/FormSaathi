@@ -136,7 +136,8 @@
     const htmls = await Promise.all(picks.map((u) => fetchText(u)));
     htmls.forEach((h, i) => {
       if (!h) return;
-      pages.push({ url: picks[i], text: stripInjections(pageFromHtml(h).text, counter) });
+      // no query string, like the form page itself: "/help?mobile=98…" must not leave the browser
+      pages.push({ url: picks[i].split("?")[0], text: stripInjections(pageFromHtml(h).text, counter) });
     });
     return pages;
   }

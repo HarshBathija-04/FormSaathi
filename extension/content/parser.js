@@ -86,7 +86,7 @@
       if (isNum || tk in SMALL) {
         const v = isNum ? Number(tk) : SMALL[tk];
         // "35 53" or "five six" are separate numbers; "thirty five" / "50 hazaar" are one.
-        if (total !== null && (isNum || (cur > 0 && (v >= 10 || cur % 10 !== 0)))) flush();
+        if (total !== null && (isNum || (cur > 0 && cur % 100 !== 0 && (v >= 10 || cur % 10 !== 0)))) flush();
         if (total === null) total = 0;
         cur += v;
       } else if (tk in MULT && total !== null) {
@@ -105,18 +105,23 @@
   // phone/PIN: every spoken digit counts, "double five" → 55
   function spokenDigits(text) {
     const toks = numText(text).replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/);
-    let s = "", rep = 1;
+    let s = "", rep = 1, tens = null; // "ninety eight" said in pairs is 98: a tens word waits for its digit
+    const put = (d) => { s += rep > 1 && d.length === 1 ? d.repeat(rep) : d; rep = 1; };
     for (const tk of toks) {
+      const v = tk in SMALL ? SMALL[tk] : null;
+      if (tens !== null && v !== null && v >= 1 && v <= 9) { put(String(tens + v)); tens = null; continue; }
+      if (tens !== null) { put(String(tens)); tens = null; }
       if (tk === "double" || tk === "dabal") { rep = 2; continue; }
       if (tk === "triple" || tk === "tripal") { rep = 3; continue; }
-      let d = null;
-      if (/^\d+$/.test(tk)) d = tk;
-      else if (tk in SMALL) d = String(SMALL[tk]);
-      if (d !== null) { s += rep > 1 && d.length === 1 ? d.repeat(rep) : d; rep = 1; }
+      if (v !== null && v >= 20 && v < 100 && v % 10 === 0) { tens = v; continue; }
+      if (/^\d+$/.test(tk)) put(tk);
+      else if (v !== null) put(String(v));
     }
+    if (tens !== null) put(String(tens));
     return s;
   }
   const spellDigits = (s) => String(s).split("").join(" ");
+  const CORRECTED = /(^|[^\p{L}])(nahi|nahin|no|not|galat|sorry|matlab|नहीं|नही|गलत|ग़लत)(?![\p{L}])/iu;
 
   // ---------- dates ----------
   const MONTHS = [
@@ -388,7 +393,9 @@
     dvivedi: "dwivedi", krishn: "krishna", vishnu: "vishnu", lakshmi: "lakshmi", mohammad: "mohammad", muhammad: "mohammad",
     sushil: "sushil", sunil: "sunil", anita: "anita", sunita: "sunita", kavita: "kavita", savita: "savita",
   };
-  const usualName = (s) => s.split(" ").map((w) => NAME_SPELLING[w] || w).join(" ");
+  // these are also how many people really spell their name (Gita, Rina, Varma): heard in English, keep them as said
+  const OWN_SPELLING = new Set(["gita", "sita", "nita", "rina", "mina", "tina", "vina", "hina", "sima", "priti", "varma", "chaudhari", "pande"]);
+  const usualName = (s, fromHindi = true) => s.split(" ").map((w) => (!fromHindi && OWN_SPELLING.has(w) ? w : NAME_SPELLING[w] || w)).join(" ");
 
   // ---------- email, as people say it ----------
   // "pooja at the rate gmail dot com", "my email is pooja@gmail.com", "पूजा एट द रेट जीमेल डॉट कॉम",
@@ -399,6 +406,7 @@
     "रेडिफमेल": "rediffmail", "रेडिफ़मेल": "rediffmail", "आईक्लाउड": "icloud", "कॉम": "com", "काम": "com", "इन": "in", "को": "co",
     "ओआरजी": "org", "नेट": "net", "अंडरस्कोर": "underscore", "डैश": "dash", "हाइफ़न": "hyphen", "हाइफन": "hyphen", "प्लस": "plus",
     "ईमेल": "email", "ई-मेल": "email", "आईडी": "id" };
+  const DIGIT_WORDS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
   const W = (words) => new RegExp(`(?<![a-z0-9])(?:${words})(?![a-z0-9])`, "g");
   function spokenEmail(text) {
     let s = norm(text).replace(/[ऀ-ॿ]+(?:-[ऀ-ॿ]+)?/g, (w) => EMAIL_DEV[w] || usualName(translit(w).toLowerCase())).toLowerCase();
@@ -406,7 +414,13 @@
       .replace(W("dot|point|period"), " . ")
       .replace(W("underscore|under score"), " _ ")
       .replace(W("dash|hyphen|minus"), " - ")
-      .replace(W("plus"), " + ");
+      .replace(W("plus"), " + ")
+      // "ramesh one two three", "double r": digits and doubled letters as written
+      .replace(W(Object.keys(DIGIT_WORDS).join("|")), (w) => ` ${DIGIT_WORDS[w]} `)
+      .replace(/(?<![a-z0-9])(double|triple)\s+([a-z0-9])(?![a-z0-9])/g, (_, k, c) => c.repeat(k === "double" ? 2 : 3));
+    // "ankit at gmail dot com, nahi, ankit2 at gmail dot com": the last address said is the answer
+    const said = s.split(/(?<![a-z0-9])(?:nahi|nahin|no|not|galat|sorry)(?![a-z0-9])/);
+    if (said.length > 1) s = said.reverse().find((x) => x.includes("@")) || s;
     // drop a lead-in before the address ("my email is", "mera email id hai", "it's")
     const at = s.indexOf("@");
     if (at > 0) {
@@ -415,7 +429,7 @@
       s = before + s.slice(at);
     }
     // "… dot com hai" / "… thank you": a closing word, not part of the address
-    s = s.replace(/\s+(?:hai|hain|h|he|ji|please|thanks|thank you|dhanyavaad|dhanyavad)$/, "");
+    s = s.replace(/(?:\s+(?:hai|hain|h|he|ji|na|naa|please|thanks|thank you|dhanyavaad|dhanyavad))+\s*$/, "");
     s = s.replace(/\s+/g, "");
     // "gmailcom" when the "dot" wasn't heard
     s = s.replace(/@(gmail|yahoo|hotmail|outlook|rediffmail|icloud)(com|in|co\.in)$/, "@$1.$2");
@@ -503,7 +517,8 @@
       let d = spokenDigits(text);
       if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
       if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
-      if (d.length > 10) d = d.slice(-10); // "nahi, 98…" corrections keep the latest 10 digits
+      // "nahi, 98…" corrections keep the latest 10 digits; without one, extra digits (an Aadhaar?) are an error
+      if (d.length > 10) { if (!CORRECTED.test(text)) return { ok: false, reason: "digits" }; d = d.slice(-10); }
       // say exactly what is wrong: too few digits, or a first digit Indian mobiles never use
       if (d.length && d.length < 10) return { ok: false, reason: "phoneShort", got: d, n: d.length, missing: 10 - d.length };
       if (d.length === 10 && !/^[6-9]/.test(d)) return { ok: false, reason: "phoneStart", got: d, first: d[0] };
@@ -512,7 +527,7 @@
     }
     if (kind === "pincode") {
       let d = spokenDigits(text);
-      if (d.length > 6) d = d.slice(-6);
+      if (d.length > 6) { if (!CORRECTED.test(text)) return { ok: false, reason: "digits" }; d = d.slice(-6); }
       if (d.length && d.length < 6) return { ok: false, reason: "pinShort", got: d, n: d.length, missing: 6 - d.length };
       if (d.length === 6 && d[0] === "0") return { ok: false, reason: "pinStart", got: d };
       if (!/^[1-9]\d{5}$/.test(d)) return { ok: false };
@@ -551,11 +566,12 @@
       const parts = s.split(/(?:^|\s)(?:nahi|nahin|no|not|नहीं|नही)(?:\s|$)/).map((x) => x.trim()).filter(Boolean);
       if (parts.length) s = parts[parts.length - 1];
       s = stripFillers(s);
-      s = translit(s).replace(/[^\p{L}\s.'-]/gu, "").replace(/\s+/g, " ").trim();
+      const fromHindi = /[\u0900-\u097F]/.test(s);
+      s = translit(s).replace(/[^\p{L}\p{M}\s.'-]/gu, "").replace(/\s+/g, " ").trim();
       const n = s.split(" ").length;
       if (!s || n > 5 || s.length < 2 || isYes(s) || isNo(s)) return { ok: false };
       // spelled words stay exactly as spelled; others get the usual spelling for a person's name
-      const v = titleCase(s.split(" ").map((w) => (sp.spelled.includes(w) ? w : usualName(w))).join(" "));
+      const v = titleCase(s.split(" ").map((w) => (sp.spelled.includes(w) ? w : usualName(w, fromHindi))).join(" "));
       // read a spelled name back letter by letter, so the person can check every letter
       const speak = sp.spelled.length ? `${v} — ${sp.spelled.map((w) => w.toUpperCase().split("").join(", ")).join("; ")}` : v;
       return { ok: true, value: v, display: v, speak, spelled: sp.spelled.length > 0 };

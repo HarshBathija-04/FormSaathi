@@ -4,7 +4,7 @@
   if (FS.scanner) return;
 
   const SKIP_TYPES = new Set(["hidden", "submit", "button", "reset", "image", "file", "range", "color", "search"]);
-  const SENSITIVE_RE = /password|passcode|\botp\b|one[- ]?time|\bm?pin\b(?!\s?code)|cvv|cvc|card ?(number|no)|debit card|credit card|aadh?aa?r|\buid\b|\bpan\b|ssn|social security|account (number|no)|a\/c no|\babha\b|passport/i;
+  const SENSITIVE_RE = /password|passcode|\botp\b|one[- ]?time|\bm?pin\b(?!\s?code)|cvv|cvc|card ?(number|no)|debit card|credit card|(?<![a-z])a+dh?a+r|आधार|\buid\b|\bpan\b|ssn|social security|account (number|no)|a\/c ?(no|number)|verification code|code sent|\babha\b|passport/i;
 
   const clean = (s) => String(s || "").replace(/[*:]+/g, " ").replace(/\s+/g, " ").trim();
   const ownHost = (el) => el.closest && el.closest("#formsaathi-root");
@@ -25,6 +25,16 @@
     return clean(c.textContent);
   }
 
+  // the text that follows a box up to the next box ("<input type=radio> Male <input type=radio> Female")
+  function textAfter(el) {
+    for (let n = el.nextSibling; n; n = n.nextSibling) {
+      if (n.nodeType === 3) { const t = clean(n.textContent); if (t) return t; continue; }
+      if (n.nodeType !== 1 || n.matches("input, select, textarea, br")) return "";
+      return textOf(n);
+    }
+    return "";
+  }
+
   function byIds(ids) {
     return clean(String(ids || "").split(/\s+/).map((id) => textOf(document.getElementById(id))).join(" "));
   }
@@ -38,6 +48,11 @@
     }
     const wrap = el.closest("label");
     if (wrap && textOf(wrap)) return textOf(wrap);
+    if (el.type === "radio" || el.type === "checkbox") {
+      const after = textAfter(el);
+      if (after && after.length < 80) return after;
+      if (el.value && el.value !== "on") return clean(el.value);
+    }
     const row = rowLabel(el);
     if (row) return row;
     if (el.placeholder) return clean(el.placeholder);
@@ -104,7 +119,7 @@
     const hints = `${f.el && f.el.id || ""} ${f.el && f.el.placeholder || ""} ${f.el && f.el.getAttribute("autocomplete") || ""}`.toLowerCase();
     if (f.type === "radio" || f.type === "select") return "choice";
     if (f.type === "checkbox") return "check";
-    if (f.type === "date" || /date|dob|birth|tithi|तारीख/.test(s)) return "date";
+    if (f.type === "date" || /(?<![a-z])(date|dob)(?![a-z])|date ?of ?birth|birth ?date|birthday|tithi|तारीख|जन्म ?तिथि/.test(s)) return "date";
     if (f.type === "email" || /e-?mail/.test(s) || /e-?mail|\S@\S/.test(hints)) return "email";
     if (f.type === "tel" || /\btel\b|mobile|phone/.test(hints)) return "phone";
     if (f.type === "tel" || /mobile|phone|contact (no|number)|whatsapp/.test(s)) return "phone";
@@ -128,8 +143,16 @@
     return loose > bestN ? document.body : best || document.body;
   }
 
+  // read again before each question: lists like District are filled in only after State is chosen
+  // labels, help and options come from the website: drop planted instructions before they are spoken or sent to the AI
+  const untrusted = (s) => (FS.context ? FS.context.stripInjections(s, { n: 0 }) : s);
+  const selectOptions = (el) => [...el.options].filter((o) => o.value !== "" && !o.disabled)
+    .map((o) => ({ el: o, value: o.value, label: untrusted(clean(o.textContent)) }));
+
   function isFillable(el) {
-    if (ownHost(el) || el.disabled || el.readOnly) return false;
+    if (ownHost(el)) return false;
+    if (el.disabled && el.tagName !== "SELECT") return false; // a disabled list is kept: it is asked once it opens
+    if (el.readOnly && !/date|dob|birth|calendar|picker|dd.?mm/i.test(`${el.id} ${el.name} ${el.className} ${el.placeholder}`)) return false;
     const tag = el.tagName;
     if (tag === "SELECT" || tag === "TEXTAREA") return true;
     if (tag !== "INPUT") return false;
@@ -145,11 +168,14 @@
     for (const el of controls) {
       const type = el.tagName === "SELECT" ? "select" : el.tagName === "TEXTAREA" ? "textarea" : (el.type || "text").toLowerCase();
       if (type === "radio") {
-        const name = el.name || el.id;
-        if (seenGroups.has(name)) continue;
-        seenGroups.add(name);
-        // a radio with no name attribute (common in React apps) is a group of one
-        const els = el.name ? [...root.querySelectorAll(`input[type=radio][name="${CSS.escape(name)}"]`)] : [el];
+        // a radio with no name attribute (common in React apps): its radiogroup/fieldset is the group, else it stands alone
+        const box = el.name ? null : el.closest("[role=radiogroup], fieldset");
+        const key = el.name || box || el;
+        if (seenGroups.has(key)) continue;
+        seenGroups.add(key);
+        const els = el.name ? [...root.querySelectorAll(`input[type=radio][name="${CSS.escape(el.name)}"]`)]
+          : box ? [...box.querySelectorAll("input[type=radio]:not([name])")] : [el];
+        const name = el.name || el.id || `fs-field-${++auto}`;
         const fs = el.closest("fieldset");
         const legend = fs && fs.querySelector("legend");
         let container = fs || el.parentElement;
@@ -167,13 +193,12 @@
           required: els.some((r) => r.required), help: helpFor(els[0]) });
         continue;
       }
-      const id = el.id || el.name || `fs-field-${++auto}`;
+      const shared = type === "checkbox" && !el.id && el.name && root.querySelectorAll(`input[type=checkbox][name="${CSS.escape(el.name)}"]`).length > 1;
+      const id = el.id || (shared ? `${el.name}:${el.value || ++auto}` : el.name) || `fs-field-${++auto}`;
       const group = type === "checkbox" ? checkGroup(el) : "";
       const f = { group, sample: el.value || "", id, name: el.name || "", type, el, label: labelFor(el), required: el.required || el.getAttribute("aria-required") === "true",
         help: helpFor(el), container: el.closest(".field, .form-group") || el.parentElement };
-      if (type === "select") {
-        f.options = [...el.options].filter((o) => o.value !== "" && !o.disabled).map((o) => ({ el: o, value: o.value, label: clean(o.textContent) }));
-      }
+      if (type === "select") f.options = selectOptions(el);
       fields.push(f);
     }
     const extra = new Set(extraSensitive.map((s) => String(s).toLowerCase()));
@@ -183,6 +208,8 @@
       // Sensitive detection is local and can only be ADDED to by a context file, never removed.
       f.sensitive = f.type === "password" || /^cc-|one-time-code/.test(f.el.getAttribute("autocomplete") || "") ||
         SENSITIVE_RE.test(hay) || extra.has(f.id.toLowerCase()) || extra.has(f.name.toLowerCase());
+      f.label = untrusted(f.label); f.help = untrusted(f.help);
+      (f.options || []).forEach((o) => { o.label = untrusted(o.label); });
     }
     return { root, fields, submit: findSubmit(root) };
   }
@@ -192,8 +219,10 @@
     // on the whole page, a button inside some other form (e.g. search "Go") would submit that form instead
     const ok = (b) => isForm ? b.form === root : !b.form;
     const scope = isForm ? root : document;
+    const NOT = /otp|coupon|draft|google|search|log ?in|sign ?in|verify|resend/i;
+    const btns = [...scope.querySelectorAll("button")].filter((b) => ok(b) && !b.disabled && isVisible(b) && !NOT.test(b.textContent));
     return [...scope.querySelectorAll("button[type=submit], input[type=submit]")].find(ok) ||
-      [...scope.querySelectorAll("button")].find((b) => ok(b) && /submit|register|apply|continue|send|save|जमा/i.test(b.textContent)) || null;
+      btns.find((b) => /submit|जमा/i.test(b.textContent)) || btns.find((b) => /register|apply|continue|send|save/i.test(b.textContent)) || null;
   }
 
   // ---- filling (fires the same events a typing user would, works with React/Vue too) ----
@@ -301,5 +330,5 @@
     lastHL = null;
   }
 
-  FS.scanner = { scan, fill, clear, display, hasValue, isVisible, highlight, unhighlight, findSubmit, SENSITIVE_RE };
+  FS.scanner = { kindOf, selectOptions, scan, fill, clear, display, hasValue, isVisible, highlight, unhighlight, findSubmit, SENSITIVE_RE };
 })();

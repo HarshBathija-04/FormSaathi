@@ -11,7 +11,7 @@ const ext = path.resolve(here, "..", "..", "extension", "content");
 const ctx = { window: {}, document: { documentElement: { lang: "en" } }, console, URL, setTimeout, clearTimeout };
 ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ["core.js", "i18n.js", "parser.js"]) vm.runInContext(fs.readFileSync(path.join(ext, f), "utf8"), ctx);
+for (const f of ["core.js", "i18n.js", "parser.js", "scanner.js"]) vm.runInContext(fs.readFileSync(path.join(ext, f), "utf8"), ctx);
 const P = ctx.FS.parser;
 const F = (kind, extra = {}) => ({ kind, label: extra.label || kind, type: extra.type || "text", options: extra.options || [] });
 
@@ -277,4 +277,58 @@ test("yes/no: hedged replies are never a yes", () => {
   assert.equal(P.isNo("abhi nahi, ruko"), true);
   assert.equal(P.isNo("wait"), true);
   assert.equal(P.isYes("haan ji, bilkul"), true);
+});
+
+test("review fixes: hundreds, extra digits, other scripts, own spellings, 'not' answers, Aadhaar spellings", () => {
+  const V = (kind, t, type) => P.extract({ kind, label: kind, type: type || "text", options: [] }, t);
+  // hundreds stay in the number, years too
+  assert.equal(V("number", "ek sau bees").value, "120");
+  assert.equal(V("number", "one hundred twenty five").value, "125");
+  assert.equal(V("date", "12 march unnis sau nabbe", "date").value, "1990-03-12");
+  // extra digits are cut away only after a correction, never quietly (an Aadhaar number is not a phone number)
+  assert.equal(V("phone", "my aadhaar 9876 5432 1098").ok, false);
+  assert.equal(V("phone", "98765 43210 nahi 98765 43211").value, "9876543211");
+  assert.equal(V("pincode", "mera phone 98765 43210").ok, false);
+  // vowel signs of Tamil/Bengali names are kept
+  assert.equal(V("name", "ராமேஷ்").value, "ராமேஷ்");
+  // a real spelling said in English is kept; Hindi script still gets the usual spelling
+  assert.equal(V("name", "my name is Gita").value, "Gita");
+  assert.equal(V("name", "Rina Chaudhari").value, "Rina Chaudhari");
+  assert.equal(V("name", "मेरा नाम पुजा है").value, "Pooja");
+  // "not sure" / "not correct" are never a yes, and never tick a declaration
+  for (const t of ["not sure", "not correct", "isn't right"]) assert.equal(P.isYes(t), false, t);
+  assert.equal(V("check", "not sure", "checkbox").value, false);
+  // Aadhaar however it is spelled is a secret field; an ordinary word is not
+  const SEC = ctx.FS.scanner.SENSITIVE_RE;
+  for (const l of ["Adhaar Number", "adhar_no", "आधार संख्या", "A/C Number", "Enter the verification code"]) assert.ok(SEC.test(l), l);
+  for (const l of ["Full name", "Radar model", "Candidate's name"]) assert.ok(!SEC.test(l), l);
+});
+
+test("scanner rules: field types, the submit button, and spoken email/phone fixes", () => {
+  const S = ctx.FS.scanner;
+  const el = { id: "", placeholder: "", getAttribute: () => "" };
+  const K = (label, type = "text") => S.kindOf({ label, name: "", type, el });
+  assert.equal(K("Name of the Candidate"), "name"); // "candiDATE" is not a date
+  assert.equal(K("Candidate's Name"), "name");
+  assert.equal(K("Date of birth"), "date");
+  assert.equal(K("DOB"), "date");
+  assert.equal(K("Place of Birth"), "text");
+  // submit: "Submit" wins over "Send OTP"; hidden, disabled, coupon and draft buttons are never pressed
+  ctx.getComputedStyle = () => ({ visibility: "visible", display: "block" });
+  const root = { tagName: "FORM" };
+  const btn = (text, extra = {}) => ({ textContent: text, form: root, disabled: false, isConnected: true, closest: () => null, getClientRects: () => [1], ...extra });
+  const pick = (...b) => { root.querySelectorAll = (sel) => (sel.startsWith("button[type=submit]") ? [] : b); return S.findSubmit(root)?.textContent; };
+  assert.equal(pick(btn("Send OTP"), btn("Submit")), "Submit");
+  assert.equal(pick(btn("Apply Coupon"), btn("Save as Draft"), btn("Register")), "Register");
+  assert.equal(pick(btn("Submit", { disabled: true }), btn("Continue")), "Continue");
+  assert.equal(pick(btn("Submit", { getClientRects: () => [] })), undefined);
+  // email and phone as people say them
+  const V = (kind, t) => P.extract({ kind, label: kind, type: "text", options: [] }, t).value;
+  assert.equal(V("email", "raju at the rate gmail dot com hai na"), "raju@gmail.com");
+  assert.equal(V("email", "ankit at gmail dot com nahi ankit2 at gmail dot com"), "ankit2@gmail.com");
+  assert.equal(V("email", "ramesh one two three at gmail dot com"), "ramesh123@gmail.com");
+  assert.equal(V("email", "double r at gmail dot com"), "rr@gmail.com");
+  assert.equal(V("email", "simone at gmail dot com"), "simone@gmail.com"); // "one" inside a word stays
+  assert.equal(V("phone", "ninety eight seventy six five four three two one zero"), "9876543210");
+  assert.equal(V("phone", "double nine eight seven six five four three two one"), "9987654321");
 });

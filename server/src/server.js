@@ -40,12 +40,14 @@ function siteUrl(req, envName, port) {
 const apiBase = (req) => siteUrl(req, "PUBLIC_API_URL", PORT_API);
 
 function send(res, status, body, type = "text/plain; charset=utf-8", extra = {}) {
-  res.writeHead(status, { "Content-Type": type, "X-Content-Type-Options": "nosniff", ...extra });
+  res.writeHead(status, { "Content-Type": type, "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", ...extra });
   res.end(body);
 }
 
 function serveStatic(req, res, baseDir, { inject = false, noindex = false } = {}) {
-  let urlPath = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  let urlPath;
+  try { urlPath = decodeURIComponent(new URL(req.url, "http://x").pathname); } catch { return send(res, 400, "Bad request"); }
+  if (urlPath.includes("\0")) return send(res, 404, "<h1>404 — page not found</h1>", MIME[".html"]);
   if (urlPath.endsWith("/")) urlPath += "index.html";
   if (!path.extname(urlPath) && !urlPath.startsWith("/.well-known")) urlPath += ".html";
   const file = path.resolve(baseDir, "." + urlPath);
@@ -74,7 +76,8 @@ function readJson(req, limit = 400_000) {
     const chunks = [];
     req.on("data", (c) => {
       size += c.length;
-      if (size > limit) { reject(new Error("too large")); req.destroy(); }
+      // stop reading and answer 413; the reply closes the connection (see send in the catch blocks)
+      if (size > limit) { req.removeAllListeners("data"); req.pause(); reject(Object.assign(new Error("too large"), { status: 413 })); }
       else chunks.push(c);
     });
     req.on("end", () => {
@@ -140,7 +143,7 @@ async function apiHandler(req, res) {
       const run = pathname === "/api/explain" ? explainDoc : digitize;
       return send(res, 200, JSON.stringify(await run(body)), MIME[".json"], CORS);
     } catch (err) {
-      return send(res, 400, JSON.stringify({ error: String(err.message || err) }), MIME[".json"], CORS);
+      return send(res, err.status || 400, JSON.stringify({ error: String(err.message || err) }), MIME[".json"], { ...CORS, ...(err.status && { Connection: "close" }) });
     }
   }
 
@@ -150,7 +153,7 @@ async function apiHandler(req, res) {
       const body = await readJson(req, 4000);
       return send(res, 200, JSON.stringify(pathname === "/api/sign" ? sign(body) : verify(body)), MIME[".json"], CORS);
     } catch (err) {
-      return send(res, 400, JSON.stringify({ error: String(err.message || err) }), MIME[".json"], CORS);
+      return send(res, err.status || 400, JSON.stringify({ error: String(err.message || err) }), MIME[".json"], { ...CORS, ...(err.status && { Connection: "close" }) });
     }
   }
   // Form template library: anyone can read the blank forms; only the company (admin key) can change
@@ -163,7 +166,8 @@ async function apiHandler(req, res) {
       return send(res, t ? 200 : 404, JSON.stringify(t || { error: "not-found" }), MIME[".json"], CORS);
     }
     const key = process.env.FORMSAATHI_ADMIN_KEY;
-    const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
+    const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)
+      && (!req.headers.origin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.origin));
     const given = String(req.headers["x-admin-key"] || "");
     const ok = key ? given.length === key.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(key)) : local;
     if (!ok) return send(res, 403, JSON.stringify({ error: "admin-key" }), MIME[".json"], CORS);
@@ -187,7 +191,7 @@ async function apiHandler(req, res) {
         return send(res, 200, JSON.stringify(updateMeta(tm[1], { ...found, website: String(body.url || ""), verified: false }, "website")), MIME[".json"], CORS);
       }
     } catch (err) {
-      return send(res, 400, JSON.stringify({ error: String(err.message || err) }), MIME[".json"], CORS);
+      return send(res, err.status || 400, JSON.stringify({ error: String(err.message || err) }), MIME[".json"], { ...CORS, ...(err.status && { Connection: "close" }) });
     }
   }
   if (pathname === "/api/public-key") return send(res, 200, publicKeyPem, "text/plain; charset=utf-8", CORS);
@@ -211,7 +215,7 @@ async function apiHandler(req, res) {
       const out = await summarize(body);
       return send(res, 200, JSON.stringify({ ...out, ...(body.scrape ? { site } : {}), ms: Date.now() - started }), MIME[".json"], CORS);
     } catch (err) {
-      return send(res, 400, JSON.stringify({ error: String(err.message || err) }), MIME[".json"], CORS);
+      return send(res, err.status || 400, JSON.stringify({ error: String(err.message || err) }), MIME[".json"], { ...CORS, ...(err.status && { Connection: "close" }) });
     }
   }
 
@@ -236,7 +240,8 @@ async function apiHandler(req, res) {
 function start(port, handler, name) {
   http.createServer((req, res) => {
     // .then() so a synchronous throw (e.g. a malformed %-escape in the URL) is caught too
-    Promise.resolve().then(() => handler(req, res)).catch((e) => send(res, 500, String(e)));
+    // details go to the server log only: the reply must not show file paths or stack text
+    Promise.resolve().then(() => handler(req, res)).catch((e) => { console.error("[server]", e?.name || "error", e?.message || ""); if (!res.headersSent) send(res, 500, "Server error"); });
   }).listen(port, "0.0.0.0", () => console.log(`[FormSaathi] ${name} → http://localhost:${port}`));
 }
 
