@@ -248,7 +248,11 @@
   // "accountNumber" or spelt "O T P") means the utterance is handled on this device only: never kept, shown or sent.
   // Only a postal "pin" while answering the PIN-code question is an ordinary word. ID-like numbers (11+ digits) are
   // dropped too, except a +91 number for the phone question.
+  // A money word anywhere ("UPI ka PIN 123456", "my PIN for UPI", "ATM pin") makes it a money PIN, never a
+  // postal one, even on the PIN-code question; only plain answers like "pin 302017" are postal
+  const MONEY_PIN = /(?<![\p{L}\p{M}])(upi|atm|card|debit|credit|bank|banking|netbanking|transaction|secret|security|m-?pin|t-?pin)(?![\p{L}\p{M}])|यूपीआई|एटीएम|बैंक|कार्ड/iu;
   function secretSaid(text, f) {
+    if (f?.kind === "pincode" && MONEY_PIN.test(String(text || ""))) return true;
     const s = f?.kind === "pincode" ? String(text || "").replace(/(?<![\p{L}\p{M}])pin(?![\p{L}\p{M}])|पिन/giu, " ") : String(text || "");
     if (S.SENSITIVE_RE.test(S.forSecretCheck(s).replace(/\s+/g, " "))) return true;
     return f?.kind !== "phone" && (P.norm(text).match(/\p{Nd}[\p{Nd}\s-]{9,}\p{Nd}/gu) || []).some((m) => m.replace(/\P{Nd}/gu, "").length >= 11);

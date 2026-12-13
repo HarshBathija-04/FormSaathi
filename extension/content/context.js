@@ -24,12 +24,16 @@
 
   const cap = (s, n) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
 
-  function stripInjections(text, counter) {
+  // keepMentions: option labels ("Aadhaar" in "ID proof: Aadhaar / PAN") keep a bare name; requests still go
+  function stripInjections(text, counter, keepMentions = false) {
+    const SENS = FS.scanner ? FS.scanner.SENSITIVE_RE : SECRET_WORD; // the scanner's fuller list, for requests
     return String(text || "")
       .split(/(?<=[.!?।])\s+|\n+/)
       .filter((s) => {
         const t = norm(s), rest = t.replace(DONT_SAY, " "), secret = SECRET_WORD.test(t);
-        if (INJECTION.test(s) || (secret && SAY_WORD.test(rest))) { counter.n++; return false; }
+        if (INJECTION.test(s) || ((secret || SENS.test(t)) && SAY_WORD.test(rest))) { counter.n++; return false; }
+        // an option may keep a short plain name ("Aadhaar"), never a number or an instruction ("Enter your OTP here")
+        if (keepMentions && t.trim().split(" ").length <= 4 && !/\p{Nd}/u.test(t) && !REQUEST.test(t)) return true;
         return !secret || (rest !== t && !REQUEST.test(rest)); // a bare mention ("Aadhaar Number") goes quietly
       })
       .join(" ");

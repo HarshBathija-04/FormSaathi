@@ -151,9 +151,9 @@
 
   // read again before each question: lists like District are filled in only after State is chosen
   // labels, help and options come from the website: drop planted instructions before they are spoken or sent to the AI
-  const untrusted = (s, counter = { n: 0 }) => (FS.context ? FS.context.stripInjections(s, counter) : s);
+  const untrusted = (s, counter = { n: 0 }, keepMentions = false) => (FS.context ? FS.context.stripInjections(s, counter, keepMentions) : s);
   const selectOptions = (el) => [...el.options].filter((o) => o.value !== "" && !o.disabled)
-    .map((o) => ({ el: o, value: o.value, label: untrusted(clean(o.textContent)) }));
+    .map((o) => ({ el: o, value: o.value, label: untrusted(clean(o.textContent), undefined, true) }));
 
   function isFillable(el) {
     if (ownHost(el)) return false;
@@ -219,7 +219,7 @@
       const planted = { n: 0 }, was = f.label;
       f.label = untrusted(f.label, planted); f.help = untrusted(f.help);
       if (planted.n || f.label !== was) { f.sensitive = true; f.label = f.label || clean(forSecretCheck(f.name || f.id)); }
-      (f.options || []).forEach((o) => { o.label = untrusted(o.label); });
+      (f.options || []).forEach((o) => { o.label = untrusted(o.label, undefined, true); });
     }
     // a code split into 4-8 one-character boxes side by side (an OTP) is secret even with no labels at all
     const oneChar = (f) => f.el.getAttribute("maxlength") === "1" || f.el.getAttribute("size") === "1";

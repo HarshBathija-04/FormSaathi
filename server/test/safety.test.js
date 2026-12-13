@@ -55,6 +55,14 @@ test("secret said out loud is caught before anything else sees it", () => {
   }
 });
 
+test("a UPI, ATM or bank PIN is a secret even on the postal PIN-code question", () => {
+  for (const s of ["my UPI PIN is 123456", "ATM PIN 1234", "my upi pin is 302017", "my mpin is 4321", "debit card pin 1234", "यूपीआई पिन 1234",
+    "UPI ka PIN 123456", "my PIN for UPI is 123456", "my ATM ka pin 123456", "bank wala pin 4321", "एटीएम का पिन 1234"]) {
+    assert.equal(secretSaid(s, PIN), true, s);
+  }
+  assert.equal(secretSaid("pin 302017", PIN), false); // the postal answer itself still works
+});
+
 test("ordinary answers are not mistaken for secrets", () => {
   for (const [s, f] of [["my pin is 110001", PIN], ["pin 302017", PIN], ["pin code 110001", null], ["98765 43210", PHONE], ["+91 98765 43210", PHONE],
     ["what is the bank's interest rate", null], ["my name is Ramesh Kumar", NAME], ["15 August 1990", null],
@@ -160,6 +168,13 @@ test("a secret word never reaches the AI or the conversation history", async () 
     const pin = await say(fakeField({ kind: "pincode", label: "PIN Code" }), "pin 302017");
     assert.equal(pin.st.mode, "confirm");
     assert.equal(pin.st.pending.r.value, "302017");
+    // a money PIN said naturally on that same question is never filled, read back, kept or sent
+    for (const s of ["UPI ka PIN 123456", "my PIN for UPI is 123456", "my ATM ka pin 123456"]) {
+      const m = await say(fakeField({ kind: "pincode", label: "PIN Code" }), s);
+      assert.equal(m.calls.length, 0, s);
+      assert.notEqual(m.st.mode, "confirm", s);
+      assert.ok(!JSON.stringify(m.st.talk || []).includes("123456"), s);
+    }
   } finally {
     S.fill = fill;
   }

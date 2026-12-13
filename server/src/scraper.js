@@ -26,6 +26,8 @@ const REQUEST = new RegExp(`${SAY_WORD.source}|\\b(enter|type|read|write|fill)\\
 const DONT_SAY = /\b(?:never|not|don['’]?t)\s+(?:ever\s+)?(?:say|tell|speak|dictate|spell|read|share|disclose|reveal|give|send|provide|ask)\b|(?:^|\s)(?:न|मत|नहीं|na|mat|nahi|nahin)\s+(?:बता|बोल|सुना|दें|भेज|bata|bol|suna|bhej)[\p{L}\p{M}]*|साझा\s+न\s+कर[\p{L}\p{M}]*|சொல்[\p{L}\p{M}]*\s+வேண்டாம்|বল[\p{L}\p{M}]*\s+না(?![\p{L}\p{M}])|सांग[\p{L}\p{M}]*\s+नका|(?:કહ|બોલ)[\p{L}\p{M}]*\s+નહીં|చెప్ప(?:వద్దు|కండి|కూడదు)|ಹೇಳ(?:ಬೇಡ|ಬಾರದು)/giu;
 // "OTPCode", "O T P", "account #" read as words; same helper as extension/content/scanner.js
 const forSecretCheck = (s) => String(s || "").replace(/(?<=[a-z])(?=[A-Z\d])|(?<=[A-Z])(?=[A-Z][a-z]|\d)|(?<=\d)(?=[A-Za-z])/g, " ").replace(/[_\-.:]+/g, " ").replace(/#/g, " number ").replace(/\b([a-z])\s(?=[a-z]\b)/gi, "$1");
+// a request naming anything the scanner treats as secret goes too ("say your one time code"); same copy as scanner.js
+const SENSITIVE_RE = /password|passcode|\botp|otp\b|one[- ]?time ?(password|pin|code|otp)|\bm?pin\b(?![\s-]?code)|upi ?pin|cvv|cvc|card ?(number|no)\b|debit card|credit card|(?<![a-z])a+dh?a+r(?!sh)|आधार|\buid\b|\bpan\b|ssn|social security|account ?(number|no)\b|\bacct? ?(no|number)\b|\bacno\b|a\/c ?(no|number)|verification code|security code|code sent|\babha\b|passport|ओटीपी|ஓடிபி|ওটিপি|ఓటీపీ|ಒಟಿಪಿ|ઓટીપી|पासवर्ड|पिन(?![\s-]?कोड)/i;
 const norm = (s) => forSecretCheck(s).replace(/\s+/g, " ");
 
 export const scraperConfigured = () => Boolean(API_KEY);
@@ -39,7 +41,7 @@ function stripInjections(text, counter) {
     .split(/(?<=[.!?।])\s+|\n+/)
     .filter((s) => {
       const t = norm(s), rest = t.replace(DONT_SAY, " "), secret = SECRET_WORD.test(t);
-      if (INJECTION.test(s) || (secret && SAY_WORD.test(rest))) { counter.n++; return false; }
+      if (INJECTION.test(s) || ((secret || SENSITIVE_RE.test(t)) && SAY_WORD.test(rest))) { counter.n++; return false; }
       return !secret || (rest !== t && !REQUEST.test(rest)); // a bare mention ("Aadhaar Number") goes quietly
     })
     .join(" ");
@@ -242,4 +244,4 @@ export async function scrapeSite(pageUrl, hints = {}) {
   return value;
 }
 
-export const _test = { pageFromHtml, linksFromHtml, parseContextFile, isPublicUrl, stripInjections, INJECTION, SECRET_WORD, SAY_WORD, DONT_SAY };
+export const _test = { pageFromHtml, linksFromHtml, parseContextFile, isPublicUrl, stripInjections, INJECTION, SECRET_WORD, SAY_WORD, DONT_SAY, SENSITIVE_RE };

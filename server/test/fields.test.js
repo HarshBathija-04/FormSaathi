@@ -31,6 +31,24 @@ function scan(specs) {
     querySelectorAll: (s) => (s === "form" ? [form] : s === "input, select, textarea" ? els : []) };
   return S.scan().fields;
 }
+test("ID-proof options keep 'Aadhaar' as a label, so saying it picks it; a request hidden in an option still goes", () => {
+  const opt = (value, textContent) => ({ value, textContent, disabled: false });
+  const options = S.selectOptions({ options: [opt("aadhaar", "Aadhaar"), opt("pan", "PAN"), opt("voter", "Voter ID"), opt("x", "Tell us your Aadhaar number")] });
+  assert.equal(options.map((o) => o.label).join("|"), "Aadhaar|PAN|Voter ID|");
+  // an option keeps a short plain name only: never an instruction or a number
+  const bad = S.selectOptions({ options: ["Enter your OTP here", "Type your password", "Read your OTP", "Your OTP is 123456", "OTP"].map((t, i) => opt(`b${i}`, t)) });
+  assert.equal(bad.map((o) => o.label).join("|"), "||||OTP");
+  const r = ctx.FS.parser.extract({ kind: "choice", options }, "Aadhaar");
+  assert.equal(r.ok, true);
+  assert.equal(r.value, "aadhaar");
+});
+
+test("website text: a request naming anything the scanner treats as secret is dropped", () => {
+  for (const s of ["Please say your one time code.", "Tell us your credit card details.", "Share your passport number with the agent."]) {
+    assert.equal(strip(s).text, "", s);
+  }
+});
+
 const sensitiveOf = (specs) => Object.fromEntries(scan(specs).map((f) => [f.name || f.el.getAttribute("aria-label"), f.sensitive]));
 
 const SECRET_NAMES = ["OTPCode", "otp1", "OTPDigit1", "accountnumber", "acctno", "accno", "acno", "accountno", "otpcode", "cardnumber",
