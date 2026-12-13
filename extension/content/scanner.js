@@ -7,6 +7,9 @@
   // OTP as written in Hindi/Marathi, Tamil, Bengali, Telugu, Kannada, Gujarati; a postal "PIN code" is not a secret
   const SENSITIVE_RE = /password|passcode|\botp\b|one[- ]?time|\bm?pin\b(?![\s-]?code)|cvv|cvc|card ?(number|no)|debit card|credit card|(?<![a-z])a+dh?a+r|आधार|\buid\b|\bpan\b|ssn|social security|account (number|no)|a\/c ?(no|number)|verification code|security code|code sent|\babha\b|passport|ओटीपी|ஓடிபி|ওটিপি|ఓటీపీ|ಒಟಿಪಿ|ઓટીપી|पासवर्ड|पिन(?![\s-]?कोड)/i;
 
+  // Names written as code ("AccountNumber", "otp_code", "Bank account #", "Enter O T P") are read as words first.
+  const forSecretCheck = (s) => String(s || "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_\-.:]+/g, " ").replace(/#/g, " number ").replace(/\b([a-z])\s(?=[a-z]\b)/gi, "$1");
+
   const clean = (s) => String(s || "").replace(/[*:]+/g, " ").replace(/\s+/g, " ").trim();
   const ownHost = (el) => el.closest && el.closest("#formsaathi-root");
 
@@ -205,7 +208,7 @@
     const extra = new Set(extraSensitive.map((s) => String(s).toLowerCase()));
     for (const f of fields) {
       f.kind = kindOf(f);
-      const hay = `${f.label} ${f.name} ${f.id} ${f.el.getAttribute("autocomplete") || ""}`;
+      const hay = forSecretCheck(`${f.label} ${f.name} ${f.id} ${f.el.getAttribute("placeholder") || ""} ${f.el.getAttribute("autocomplete") || ""}`).replace(/\s+/g, " ");
       // Sensitive detection is local and can only be ADDED to by a context file, never removed.
       f.sensitive = f.type === "password" || /^cc-|one-time-code/.test(f.el.getAttribute("autocomplete") || "") ||
         SENSITIVE_RE.test(hay) || extra.has(f.id.toLowerCase()) || extra.has(f.name.toLowerCase());
@@ -337,5 +340,5 @@
     lastHL = null;
   }
 
-  FS.scanner = { kindOf, selectOptions, scan, fill, clear, display, hasValue, isVisible, highlight, unhighlight, findSubmit, SENSITIVE_RE };
+  FS.scanner = { kindOf, selectOptions, scan, fill, clear, display, hasValue, isVisible, highlight, unhighlight, findSubmit, SENSITIVE_RE, forSecretCheck };
 })();

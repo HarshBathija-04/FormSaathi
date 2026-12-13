@@ -52,11 +52,12 @@
   // fingerprint goes to the server to be signed; the answers never leave this phone.
   const $ = (id) => document.getElementById(id);
   const answers = () => [...out.querySelectorAll("dt")].map((dt) => [dt.textContent.trim(), dt.nextElementSibling.textContent.trim()]);
+  // v2: the drawn signature and "partly filled" have their own fields, so neither can pose as an answer or hide in one.
+  // Same line in verify.html (server/test/mobile.test.js keeps the two in step).
+  const payloadV2 = (f) => JSON.stringify({ v: 2, title: f.title, answers: f.answers, signatureImage: f.signatureImage || null, partial: !!f.partial });
+  const doc = () => ({ v: 2, title: $("title").textContent.trim(), answers: answers(), signatureImage: $("sigFig").hidden ? null : $("sigImg").src, partial: PARTIAL });
   async function fingerprint() {
-    // the drawn signature is part of what is signed: swapping it breaks the match too
-    const drawn = $("sigFig").hidden ? [] : [["Signature image", $("sigImg").src]];
-    // "partly filled" is signed too (an object, so no answer can pose as it); complete forms hash as before
-    const bytes = new TextEncoder().encode(JSON.stringify([$("title").textContent.trim(), ...answers(), ...drawn, ...(PARTIAL ? [{ partial: true }] : [])]));
+    const bytes = new TextEncoder().encode(payloadV2(doc()));
     return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
   let signed = null, signing = 0;
@@ -107,8 +108,7 @@
     if (!s?.sig) return;
     // only what the signature covers: not answers edited after signing ("Try changing an answer")
     if (await fingerprint() !== s.hash) { $("verdict").textContent = "The answers changed after signing, so this copy can’t be downloaded."; $("verdict").style.color = "#B42318"; return; }
-    const file = { formsaathi: "signed-form-v1", title: $("title").textContent.trim(), answers: answers(), partial: PARTIAL,
-      signatureImage: $("sigFig").hidden ? null : $("sigImg").src, hash: s.hash, t: s.t, sig: s.sig, keyId: s.keyId };
+    const file = { formsaathi: "signed-form-v1", ...doc(), hash: s.hash, t: s.t, sig: s.sig, keyId: s.keyId };
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: "application/json" })),
       download: `FormSaathi-signed-${file.title.replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 40)}.json` });
     a.click();

@@ -21,7 +21,7 @@
   const short = (s) => String(s || "").replace(/\(.*?\)/g, "").replace(/\s+/g, " ").replace(/\s+([.,:;!?])/g, "$1").trim().replace(/[.:;,]+$/, "");
   const labelOf = (f) => short(friendlyLabel(f.label, st.lang));
   // 11+ digit runs always; with a secret word ("OTP 456789", "account number 1234") any run of 4+ digits. Kept on one line: test/mask.test.js reads it.
-  const maskSecrets = (s) => { const k = /otp|o\.t\.p|ओटीपी|cvv|passw|पासवर्ड|aadhaa?r|आधार|account n|खाता|verification|security code|m-?pin|upi pin|atm pin|पिन(?![\s-]?कोड)/i.test(String(s || "")); return String(s || "").replace(k ? /\p{Nd}[\p{Nd}\s-]*\p{Nd}/gu : /\p{Nd}[\p{Nd}\s-]{9,}\p{Nd}/gu, (m) => { const n = m.replace(/\P{Nd}/gu, "").length; return n >= 11 || (k && n >= 4) ? "••••••••" : m; }); };
+  const maskSecrets = (s) => { const k = /otp|o\.t\.p|o t p|ओटीपी|cvv|passw|पासवर्ड|aadhaa?r|आधार|account n|खाता|verification|security code|m-?pin|upi pin|atm pin|पिन(?![\s-]?कोड)/i.test(String(s || "")); return String(s || "").replace(k ? /\p{Nd}[\p{Nd}\s-]*\p{Nd}/gu : /\p{Nd}[\p{Nd}\s-]{9,}\p{Nd}/gu, (m) => { const n = m.replace(/\P{Nd}/gu, "").length; return n >= 11 || (k && n >= 4) ? "••••••••" : m; }).replace(/((?<![\p{L}\p{M}])(?:pass ?words?|passcode|m-?pin|upi pin|atm pin|otp|o\.? ?t\.? ?p|cvv|पासवर्ड|ओटीपी|एमपिन)(?:\s*(?:number|no|code|नंबर))?\s*(?:(?:is|was|hai|है)(?![\p{L}\p{M}])|[:=])\s*)(?!(?:not|nahi|nahin|na|kya|what|which|a|an|the|required|needed|mandatory|optional|wrong|incorrect|sent|coming|working|expired|kaise|kahan|kab|why|how|where|when|नहीं|नही|क्या|कैसे|कहाँ|कहां|कब|गलत)(?![\p{L}\p{M}]))[^\s.,;!?।][^.,;!?।]*/giu, "$1••••••••").replace(/((?:my|mera|meri|mere|apna|apni|मेरा|मेरी|मेरे|अपना|अपनी)\s+(?:pass ?words?|passcode|m-?pin|upi pin|atm pin|otp|o\.? ?t\.? ?p|cvv|पासवर्ड|ओटीपी|एमपिन)\s+)(?:(?!(?:not|nahi|nahin|na|kya|what|which|a|an|the|required|needed|mandatory|optional|wrong|incorrect|sent|coming|working|expired|kaise|kahan|kab|why|how|where|when|नहीं|नही|क्या|कैसे|कहाँ|कहां|कब|गलत)(?![\p{L}\p{M}]))[^\s.,;!?।]+\s+){1,4}((?:hai|है)(?![\p{L}\p{M}]))/giu, "$1•••••••• $2"); };
 
   // ---------- field knowledge (site file + summarizer) ----------
   function ctxField(f) {
@@ -229,23 +229,32 @@
   }
 
   const HELP = new Set(["explain", "where", "why", "fill", "need"]);
-  // Submitting can't be undone, so only a short, plain yes counts: "haan", "yes, submit it", "जी हाँ, जमा कर दो".
-  // Every word must be a yes-word or harmless filler: "is this right", "are you sure", "yes I am unsure",
-  // "hmm", "not yet", "yes but wait" never submit.
-  const CONSENT = new Set([...FS.i18n.V.yes.flatMap((p) => p.split(" ")), "please", "go", "ahead", "submit", "it", "the", "form", "now",
-    "kar", "karo", "kardo", "do", "dijiye", "kijiye", "jama", "कर", "करो", "दो", "दीजिए", "दीजिये", "कीजिए", "जमा", "फ़ॉर्म", "फॉर्म"]);
-  CONSENT.delete("hmm");
+  // Submitting can't be undone. The ONE gate for a spoken/typed submit reads exactly what was said: no "?",
+  // at least one real yes ("haan", "yes", "ji haan", "theek hai") or a plain "submit"/"जमा करो"/"send it",
+  // and nothing else but harmless filler. "right", "okay", "the form okay", "go ahead", "submit?",
+  // "is this right", "are you sure", "yes but wait" never submit.
+  const SURE = new RegExp(`(?<=^| )(?:${["yes", "yeah", "yep", "yup", "haan", "han", "haa", "haanji", "हाँ", "हां", "हा", "हो", "होय", "ஆம்", "ஆமா",
+    "হ্যাঁ", "হ্যা", "అవును", "ಹೌದು", "હા", "ji haan", "जी हाँ", "जी हां", "theek hai", "thik hai", "sahi hai", "ठीक है", "सही है",
+    "submit", "send", "jama", "जमा", "bhej", "भेज"].join("|")})(?= |$)`, "g");
+  const CONSENT = new Set(["please", "go", "ahead", "it", "the", "form", "now", "ok", "okay", "right", "correct", "sure", "ji", "जी", "bilkul",
+    "बिल्कुल", "sahi", "theek", "सही", "ठीक", "kar", "karo", "kardo", "do", "dijiye", "kijiye", "कर", "करो", "दो", "दीजिए", "दीजिये", "कीजिए",
+    "फ़ॉर्म", "फॉर्म", "சரி", "ঠিক", "बरोबर", "సరే", "ಸರಿ", "બરાબર"]);
   const clearYes = (text) => {
-    const w = P.norm(text).replace(/[.]/g, " ").split(" ").filter(Boolean);
-    return !/\?/.test(text) && P.isYes(text) && w.length <= 6 && w.every((x) => CONSENT.has(x));
+    if (/[?？]/.test(String(text))) return false;
+    const w = P.norm(text).replace(/[.]/g, " ").replace(/\s+/g, " ").trim().replace(SURE, "✓").split(" ").filter(Boolean);
+    return w.length <= 6 && w.includes("✓") && w.every((x) => x === "✓" || CONSENT.has(x));
   };
-  // A secret said out loud ("my OTP is 456789", "account number 1234 5678") or an ID-like number:
-  // dropped before it is shown, kept, understood or sent anywhere. A postal "pin 110001" for the
-  // PIN code question and a +91 phone number for the phone question are ordinary answers.
+  // A secret said out loud ("my OTP is 456789", "account number 1234 5678", "my password is mango",
+  // "mera password mango hai") or an ID-like number: dropped before it is shown, kept, understood or sent
+  // anywhere. "what is a password", "password kya hota hai", "OTP is not coming" are questions, not secrets.
+  // A postal "pin 110001" for the PIN code question and a +91 phone number for the phone question are ordinary answers.
+  // same words as the masking in maskSecrets (kept on one line there for test/mask.test.js)
+  const DISCLOSED = new RegExp(String.raw`(?<![\p{L}\p{M}])(?:pass ?words?|passcode|m-?pin|upi pin|atm pin|otp|o\.? ?t\.? ?p|cvv|पासवर्ड|ओटीपी|एमपिन)(?:\s*(?:number|no|code|नंबर))?\s*(?:(?:is|was|hai|है)(?![\p{L}\p{M}])|[:=])\s*(?!(?:not|nahi|nahin|na|kya|what|which|a|an|the|required|needed|mandatory|optional|wrong|incorrect|sent|coming|working|expired|kaise|kahan|kab|why|how|where|when|नहीं|नही|क्या|कैसे|कहाँ|कहां|कब|गलत)(?![\p{L}\p{M}]))[\p{L}\p{M}\p{N}]|(?:my|mera|meri|mere|apna|apni|मेरा|मेरी|मेरे|अपना|अपनी)\s+(?:pass ?words?|passcode|m-?pin|upi pin|atm pin|otp|o\.? ?t\.? ?p|cvv|पासवर्ड|ओटीपी|एमपिन)\s+(?:(?!(?:not|nahi|nahin|na|kya|what|which|a|an|the|required|needed|mandatory|optional|wrong|incorrect|sent|coming|working|expired|kaise|kahan|kab|why|how|where|when|नहीं|नही|क्या|कैसे|कहाँ|कहां|कब|गलत)(?![\p{L}\p{M}]))[^\s.,;!?।]+\s+){1,4}(?:hai|है)(?![\p{L}\p{M}])`, "iu");
   function secretSaid(text, f) {
-    const t = P.norm(text);
+    const t = P.norm(text), said = f?.kind === "pincode" ? t.replace(/\bpin\b|पिन/g, " ") : t;
+    if (DISCLOSED.test(said)) return true;
     const hasNumber = /\p{Nd}/u.test(t) || P.wordsToNumbers(t).replace(/\D/g, "").length >= 3;
-    if (hasNumber && S.SENSITIVE_RE.test(f?.kind === "pincode" ? t.replace(/\bpin\b|पिन/g, " ") : t)) return true;
+    if (hasNumber && S.SENSITIVE_RE.test(S.forSecretCheck(said).replace(/\s+/g, " "))) return true;
     return f?.kind !== "phone" && (t.match(/\p{Nd}[\p{Nd}\s-]{9,}\p{Nd}/gu) || []).some((m) => m.replace(/\P{Nd}/gu, "").length >= 11);
   }
   // ---------- main dispatcher (speech or typed text) ----------
@@ -275,6 +284,8 @@
     const asking = ["ask", "confirm"].includes(st.mode);
     const it = P.intent(text, { fields: st.fields.filter((g) => visible(g)), lang: st.lang, idle: ["idle", "askStart"].includes(st.mode),
       current: asking ? f : null, freeText: st.mode === "ask" && f && f.kind === "text" });
+    // "submit" said while reviewing goes through the same final-yes gate: "submit?" only asks again
+    if (it?.type === "submit" && st.mode === "review") return clearYes(text) ? submitFlow() : prompt(T("submitAsk"));
     // "why do you need this?" about the current question: answered by the AI in the person's own
     // words, with the website's explanation as its source (and as the fallback)
     if (it && HELP.has(it.type) && asking && f && (!it.field || it.field === f)) return viaAI(f, text, () => command(it, f));
@@ -317,7 +328,7 @@
       case "pause": return pause();
       case "repeat": return repeat();
       case "back": return goBack();
-      case "submit": return st.mode === "review" ? submitFlow() : goReview();
+      case "submit": return st.mode === "review" ? prompt(T("submitAsk")) : goReview(); // the final yes is checked in handle()
       case "start": return st.mode === "askStart" || st.mode === "idle" ? begin() : repeat();
       case "skip":
         if (!["ask", "confirm"].includes(st.mode) || !f) return repeat();

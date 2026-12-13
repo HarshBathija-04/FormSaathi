@@ -31,3 +31,131 @@ test("mobile: app.js and the inline scripts of the result and verify pages parse
     scripts.forEach((s) => new vm.Script(`(async () => {${s}\n})`, { filename: f }));
   }
 });
+
+// ---- secret fields: the extension's word-splitting helper, and the real answer list app.js builds ----
+const helperIn = (f) => {
+  const m = read(f).match(/^\s*(const forSecretCheck = .+;)\s*$/m);
+  assert.ok(m, `${f}: no "const forSecretCheck = ...;" line`);
+  return m[1];
+};
+
+test("mobile: forSecretCheck is the same line in app.js and the extension's scanner.js", () => {
+  assert.equal(helperIn("mobile/app.js"), helperIn("extension/content/scanner.js"));
+});
+
+// app.js run against a tiny fake form: returns what Submit would hand to the result page, and the phone's storage
+const KEY = "formsaathi.draft.Test form";
+function runApp(fields, draft) {
+  const store = (init) => { const m = new Map(Object.entries(init)); return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
+  const elements = fields.map(({ label, ...o }) => ({ tagName: "INPUT", type: "text", id: "", value: "x", placeholder: "", autocomplete: "", disabled: false, checked: false,
+    labels: label ? [{ textContent: label }] : [], closest: () => null, getAttribute: () => null, dispatchEvent() {}, ...o }));
+  const node = () => ({ style: {}, append() {}, before() {}, remove() {}, querySelectorAll: () => [{}, {}] });
+  let submit;
+  const form = { dataset: {}, elements, reportValidity: () => true, before() {}, append() {}, addEventListener: (t, f) => { submit = f; },
+    querySelectorAll: (s) => elements.filter((e) => e.name === s.match(/^\[name="(.*)"\]$/)?.[1]), querySelector: (s) => form.querySelectorAll(s)[0] || null };
+  const sessionStorage = store({}), localStorage = store(draft ? { [KEY]: JSON.stringify(draft) } : {});
+  vm.runInNewContext(read("mobile/app.js"), { window: {}, navigator: {}, sessionStorage, localStorage, location: { pathname: "/app/bank", href: "" }, CSS: { escape: (s) => s }, addEventListener() {},
+    document: { documentElement: { classList: { add() {} } }, querySelector: (s) => (s === "form" ? form : null), createElement: node, body: { appendChild() {}, append() {} }, head: { appendChild() {} } } });
+  return { filled: () => { submit({ preventDefault() {} }); return JSON.parse(sessionStorage.getItem("formsaathi.filled")); }, draft: () => localStorage.getItem(KEY) };
+}
+
+test("mobile: identifiers and labels like AccountNumber, otp_code, 'Bank account #', 'Enter O T P' never leave the form", () => {
+  const secrets = [{ name: "AccountNumber" }, { name: "account_number" }, { name: "otp_code" }, { name: "f1", label: "Bank account #" },
+    { name: "f2", placeholder: "Enter O T P" }, { name: "mPIN" }, { name: "otpCode" }, { name: "f3", id: "bankAccountNumber" }];
+  const plain = [{ name: "form", type: "hidden", value: "Test form" }, { name: "f4", label: "PIN code" }, { name: "pin_code" }, { name: "pinCode" },
+    { name: "f5", label: "Mobile Number" }, { name: "f6", label: "Date of Birth" }];
+  const got = runApp([...secrets, ...plain]).filled().map(([k]) => k);
+  assert.deepEqual(got, plain.map((f) => f.name));
+});
+
+test("mobile: a saved draft keeps only answers of fields still on the form and not secret", () => {
+  const fields = [{ name: "form", type: "hidden", value: "Test form" }, { name: "dob" }, { name: "pin_code" }, { name: "AccountNumber" }];
+  const app = runApp(fields, [["form", "Test form"], ["dob", "1990-01-01"], ["AccountNumber", "1234567890"], ["gone_field", "x"],
+    ["old_otp", "481516"], ["aadhaar_no", "999988887777"], ["pin_code", "110001"], "junk"]);
+  assert.deepEqual(JSON.parse(app.draft()), [["form", "Test form"], ["dob", "1990-01-01"], ["pin_code", "110001"]]);
+  // nothing left to keep: the draft is gone from the phone
+  assert.equal(runApp(fields, [["AccountNumber", "1234567890"], ["upi_pin", "1234"]]).draft(), null);
+});
+
+// ---- signed copies: the result page signs, the verify page checks, with the real server signing code ----
+import nodeCrypto from "node:crypto";
+import { sign, verify } from "../src/sign.js";
+
+const inline = (f) => [...read(f).matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join("\n");
+const fetchStub = async (url, o) => ({ json: async () => (url === "/api/sign" ? sign : verify)(JSON.parse(o.body)) });
+const settle = async () => { for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r)); };
+const IMG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==";
+const fakeEl = (hidden = false) => {
+  const e = { hidden, textContent: "", style: {}, kids: [], src: "", disabled: false, removeAttribute() {}, focus() {}, click() {}, setPointerCapture() {},
+    append(...c) { for (const x of c) { if (e.kids.length) e.kids.at(-1).nextElementSibling = x; e.kids.push(x); } }, replaceChildren(...c) { e.kids = c; },
+    querySelectorAll: (s) => e.kids.filter((k) => k.tag === s), querySelector: (s) => e.kids.find((k) => k.tag === s) || null,
+    getContext: () => ({ scale() {}, clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {} }),
+    getBoundingClientRect: () => ({ width: 300, height: 160, left: 0, top: 0 }), toDataURL: () => IMG };
+  return e;
+};
+const pageDom = (hiddenIds) => {
+  const els = new Map();
+  const $ = (id) => { if (!els.has(id)) els.set(id, fakeEl(hiddenIds.includes(id))); return els.get(id); };
+  return { $, document: { getElementById: $, querySelector: () => fakeEl(), createElement: (tag) => Object.assign(fakeEl(), { tag }) } };
+};
+
+async function runDone(filled) {
+  const { $, document } = pageDom(["sigFig", "sigBox", "partial"]);
+  const blobs = [];
+  vm.runInNewContext(inline("mobile/done.html"), { document, fetch: fetchStub, crypto: globalThis.crypto, TextEncoder, setTimeout, devicePixelRatio: 1, addEventListener() {},
+    sessionStorage: { getItem: (k) => (k === "formsaathi.filled" ? JSON.stringify(filled) : null) },
+    Blob: class { constructor(p) { blobs.push(p.join("")); } }, URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} } });
+  await settle();
+  return { $, download: async () => { await $("dl").onclick(); return JSON.parse(blobs.at(-1)); } };
+}
+async function verdictFor(file) {
+  const { $, document } = pageDom(["verdict", "doc", "partial", "sigFig"]);
+  vm.runInNewContext(inline("mobile/verify.html"), { document, fetch: fetchStub, crypto: globalThis.crypto, TextEncoder, sessionStorage: { getItem: () => null } });
+  await $("file").onchange({ target: { value: "", files: [{ text: async () => JSON.stringify(file) }] } });
+  return $("verdict").textContent;
+}
+
+test("mobile: the result page and verify page fingerprint v2 copies the same way", () => {
+  const line = (f) => read(f).match(/^\s*(const payloadV2 = .+;)\s*$/m)?.[1];
+  assert.ok(line("mobile/done.html"), "payloadV2 missing in done.html");
+  assert.equal(line("mobile/done.html"), line("mobile/verify.html"));
+});
+
+test("mobile: a signed copy downloads as v2, verifies, and a moved signature image does not", async () => {
+  const done = await runDone([["form", "Test form"], ["Full name", "Asha"], ["Mobile", "9876543210"]]);
+  assert.equal(done.$("sigBox").hidden, false, "signed on load");
+  done.$("pad").onpointerdown({ pointerId: 1, clientX: 1, clientY: 1 }); done.$("pad").onpointermove({ clientX: 9, clientY: 9 });
+  await done.$("padAdd").onclick();
+  await done.$("check").onclick();
+  assert.match(done.$("verdict").textContent, /^✅/, "Check signature");
+  const file = await done.download();
+  assert.equal(file.v, 2);
+  assert.equal(file.signatureImage, IMG);
+  assert.match(await verdictFor(file), /^✅ Unchanged/);
+  // the signature image moved into the answers and cleared: same document text, but no longer the signed one
+  assert.match(await verdictFor({ ...file, answers: [...file.answers, ["Signature image", IMG]], signatureImage: null }), /^❌ Changed/);
+  assert.match(await verdictFor({ ...file, answers: [["Full name", "Ravi"], file.answers[1]] }), /^❌ Changed/);
+  // stripping v to fall back to the old computation does not match either
+  const { v, ...noV } = file;
+  assert.match(await verdictFor(noV), /^❌ Changed/);
+  // "Try changing an answer" still breaks the match on the result page
+  done.$("out").kids.find((k) => k.tag === "dd").textContent = "Ravi";
+  await done.$("check").onclick();
+  assert.match(done.$("verdict").textContent, /^❌/);
+});
+
+test("mobile: copies signed before v2 still verify, but not with the signature image posing as an answer", async () => {
+  const legacy = (title, answers, img, partial) => {
+    const data = JSON.stringify([title, ...answers, ...(img ? [["Signature image", img]] : []), ...(partial ? [{ partial: true }] : [])]);
+    const s = sign({ hash: nodeCrypto.createHash("sha256").update(data).digest("hex") });
+    return { formsaathi: "signed-form-v1", title, answers, partial: !!partial, signatureImage: img || null, ...s };
+  };
+  const answers = [["Full name", "Asha"], ["Mobile", "9876543210"]];
+  assert.match(await verdictFor(legacy("Test form", answers)), /^✅/);
+  assert.match(await verdictFor(legacy("Test form", answers, null, true)), /^✅ .*PARTLY FILLED/);
+  const withImg = legacy("Test form", answers, IMG);
+  assert.match(await verdictFor(withImg), /^✅/);
+  // the old fingerprint can't tell these apart, so the page refuses them
+  assert.match(await verdictFor({ ...withImg, answers: [...answers, ["Signature image", IMG]], signatureImage: null }), /isn’t a FormSaathi signed copy/);
+  assert.match(await verdictFor({ ...legacy("Test form", [...answers, ["Signature image", IMG]]), signatureImage: IMG }), /isn’t a FormSaathi signed copy/);
+});

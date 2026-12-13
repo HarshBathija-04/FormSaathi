@@ -357,5 +357,9 @@ test("email: a written address is kept whole; broken addresses are refused", () 
   assert.equal(X("my email is ram.no.reply@example.com").value, "ram.no.reply@example.com");
   assert.equal(X("ram dot no dot reply at example dot com").value, "ram.no.reply@example.com");
   assert.equal(X("ankit at gmail dot com nahi ankit2 at gmail dot com").value, "ankit2@gmail.com");
+  // a correction counts whether the address was written or spoken: the latest try wins
+  assert.equal(X("ram@example.com sorry ravi at gmail dot com").value, "ravi@gmail.com");
+  assert.equal(X("ravi at gmail dot com nahi ram@example.com").value, "ram@example.com");
+  assert.equal(X("ram@example.com nahi").value, "ram@example.com");
   for (const t of [".ram@example.com", "ram.@example.com", "ram..x@example.com", "ram dot at gmail dot com"]) assert.equal(X(t).ok, false, t);
 });

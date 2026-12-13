@@ -35,11 +35,17 @@
   const valid = (f) => f?.formsaathi === "signed-form-v1" && str(f.title) && Array.isArray(f.answers) &&
     f.answers.every((p) => Array.isArray(p) && p.length === 2 && p.every(str)) && /^[a-f0-9]{64}$/.test(f.hash) &&
     str(f.t) && !isNaN(Date.parse(f.t)) && str(f.sig) && f.sig.length > 0 && (f.keyId == null || str(f.keyId)) &&
-    (f.signatureImage == null || (str(f.signatureImage) && PNG.test(f.signatureImage))) && (f.partial == null || typeof f.partial === "boolean");
-  // the same fingerprint the result page signs: title, each question and answer, the drawn signature, then "partly filled"
+    (f.signatureImage == null || (str(f.signatureImage) && PNG.test(f.signatureImage))) && (f.partial == null || typeof f.partial === "boolean") &&
+    (f.v === 2 || (f.v === undefined && !f.answers.some(([q]) => q.trim() === "Signature image")));
+  // Copies signed before v2 hashed the drawn signature as a last ["Signature image", …] answer, so a changed file could
+  // show it as an answer (or the reverse) and still match: a v1 copy with such an answer is refused above.
+  // Same line in done.html (server/test/mobile.test.js keeps the two in step).
+  const payloadV2 = (f) => JSON.stringify({ v: 2, title: f.title, answers: f.answers, signatureImage: f.signatureImage || null, partial: !!f.partial });
+  // the same fingerprint the result page signed: v2 from the fields above; older copies the way they were signed then
   async function fingerprint(f) {
     const drawn = f.signatureImage ? [["Signature image", f.signatureImage]] : [];
-    const bytes = new TextEncoder().encode(JSON.stringify([f.title.trim(), ...f.answers.map(([q, a]) => [q.trim(), a.trim()]), ...drawn, ...(f.partial ? [{ partial: true }] : [])]));
+    const bytes = new TextEncoder().encode(f.v === 2 ? payloadV2(f) :
+      JSON.stringify([f.title.trim(), ...f.answers.map(([q, a]) => [q.trim(), a.trim()]), ...drawn, ...(f.partial ? [{ partial: true }] : [])]));
     return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
   let picks = 0;

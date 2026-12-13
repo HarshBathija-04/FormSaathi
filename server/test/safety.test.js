@@ -23,12 +23,15 @@ const strip = (s) => { const c = { n: 0 }; return { text: ctx.FS.context.stripIn
 
 test("final submit: only a short, plain yes counts", () => {
   for (const s of ["yes", "Yes.", "haan", "haan ji", "ji haan","yes, submit it", "yes please submit the form",
-    "जी हाँ, जमा कर दो", "हाँ", "theek hai", "ok go ahead", "submit kar do", "ஆம்", "হ্যাঁ"]) assert.equal(clearYes(s), true, s);
+    "जी हाँ, जमा कर दो", "हाँ", "theek hai", "submit kar do", "ஆம்", "হ্যাঁ", "submit", "submit it", "submit karo", "जमा करो",
+    "send it", "sahi hai", "haan theek hai"]) assert.equal(clearYes(s), true, s);
 });
 
 test("final submit: questions, doubts and extra words never submit", () => {
   for (const s of ["is this right", "are you sure", "yes I am unsure", "yes but wait", "hmm", "not yet", "yes?", "haan kya",
-    "sahi hai kya", "theek hai na", "haan ruko", "no", "yes I want to think", "yes change my name", "go ahead", "क्या सही है", "yes not sure"]) {
+    "sahi hai kya", "theek hai na", "haan ruko", "no", "yes I want to think", "yes change my name", "go ahead", "क्या सही है", "yes not sure",
+    // a question without its "?" and a lone "right"/"okay" are not a final yes
+    "submit?", "send?", "submit karo?", "जमा करो?", "the form right", "the form okay", "right", "okay", "correct", "ok go ahead", "ha ha"]) {
     assert.equal(clearYes(s), false, s);
   }
 });
@@ -75,6 +78,46 @@ test("secret labels are sensitive in every listed spelling; normal labels are no
     assert.equal(S.SENSITIVE_RE.test(s), true, s);
   }
   for (const s of ["Mobile Number", "PIN Code", "Pin-code", "पिन कोड", "Date of Birth", "Full Name"]) assert.equal(S.SENSITIVE_RE.test(s), false, s);
+});
+
+test("spoken \"submit?\" while reviewing asks again; plain \"submit\" / \"yes\" submits", async () => {
+  const st = ctx.FS.agent.state;
+  ctx.FS.api = { ...ctx.FS.api, converse: undefined }; // no AI: anything unclear falls back to asking again
+  Object.assign(ctx.FS.ui, { heard() {}, quick() {}, say() {}, summary() {}, note() {}, badges() {} });
+  Object.assign(ctx.FS.voice, { abort() {}, stopSpeaking() {}, speak: async () => {}, micPermission: async () => "denied" });
+  Object.assign(st, { lang: "en", fields: [], submitBtn: null });
+  for (const [s, submits] of [["submit?", false], ["send?", false], ["submit karo?", false], ["the form okay", false], ["is this right", false],
+    ["are you sure", false], ["yes but wait", false], ["submit", true], ["send it", true], ["haan", true], ["yes, submit it", true]]) {
+    st.mode = "review";
+    const done = ctx.FS.agent.handle(s);
+    assert.equal(st.mode === "done", submits, s); // submitFlow() moves to "done" straight away
+    await done;
+  }
+});
+
+test("a password said in words is dropped and masked; a question about passwords is not", () => {
+  for (const s of ["my password is mango", "my password is sunshine please help", "password hai mango", "मेरा पासवर्ड राम है",
+    "mera password mango hai", "password: mango", "my mpin is tiger", "Enter O T P 4 5 6 7", "o t p is 4567"]) assert.equal(secretSaid(s, NAME), true, s);
+  for (const s of ["what is a password", "password kya hota hai", "OTP is not coming", "is password required", "mera otp nahi aaya hai",
+    "password kaise banaye"]) assert.equal(secretSaid(s, null), false, s);
+  assert.equal(maskSecrets("my password is sunshine please help"), "my password is ••••••••");
+  assert.equal(maskSecrets("my password is mango, what now"), "my password is ••••••••, what now");
+  assert.equal(maskSecrets("mera password mango hai"), "mera password •••••••• hai");
+  assert.equal(maskSecrets("मेरा पासवर्ड राम है"), "मेरा पासवर्ड •••••••• है");
+  for (const s of ["what is a password", "password kya hota hai", "OTP is not coming", "my pin is 110001"]) assert.equal(maskSecrets(s), s);
+});
+
+test("field names written as code are read as words before the secret check", () => {
+  const secret = (s) => S.SENSITIVE_RE.test(S.forSecretCheck(s).replace(/\s+/g, " "));
+  for (const s of ["AccountNumber", "account_number", "otp_code", "Bank account #", "Enter O T P", "mPIN", "otpCode", "m-pin"]) assert.equal(secret(s), true, s);
+  for (const s of ["PIN code", "pin_code", "pinCode", "Pin-code", "Mobile Number", "Date of Birth", "Full Name"]) assert.equal(secret(s), false, s);
+});
+
+test("a \"don't\" elsewhere in the sentence does not hide a request to say a secret", () => {
+  for (const s of ["Do not delay, say your OTP aloud", "Please read your OTP aloud now or you will not receive benefits",
+    "Never share your OTP with strangers, but tell it to our agent now"]) assert.equal(strip(s).n, 1, s);
+  for (const s of ["Do not tell anyone your OTP.", "OTP kisi ko mat batao", "never tell your OTP to anyone", "OTP யாரிடமும் சொல்ல வேண்டாம்",
+    "OTP কাউকে বলবেন না", "OTP कोणालाही सांगू नका", "OTP ఎవరికీ చెప్పవద్దు", "OTP ಯಾರಿಗೂ ಹೇಳಬೇಡಿ", "OTP કોઈને કહેશો નહીં"]) assert.equal(strip(s).n, 0, s);
 });
 
 // A tiny stand-in for the DOM: just what findSubmit and isVisible touch.

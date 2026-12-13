@@ -32,8 +32,12 @@ function startAssistant() {
   // Copy of FS.scanner.SENSITIVE_RE (extension/content/scanner.js), which loads later or not at all
   // offline; server/test/mobile.test.js keeps the two in step.
   const SENSITIVE_RE = /password|passcode|\botp\b|one[- ]?time|\bm?pin\b(?![\s-]?code)|cvv|cvc|card ?(number|no)|debit card|credit card|(?<![a-z])a+dh?a+r|आधार|\buid\b|\bpan\b|ssn|social security|account (number|no)|a\/c ?(no|number)|verification code|security code|code sent|\babha\b|passport|ओटीपी|ஓடிபி|ওটিপি|ఓటీపీ|ಒಟಿಪಿ|ઓટીપી|पासवर्ड|पिन(?![\s-]?कोड)|ओटीपी|पासवर्ड/i;
+  // "AccountNumber", "otp_code", "Bank account #", "Enter O T P" read as words; same copy as scanner.js
+  const forSecretCheck = (s) => String(s || "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_\-.:]+/g, " ").replace(/#/g, " number ").replace(/\b([a-z])\s(?=[a-z]\b)/gi, "$1");
+  // spaces squeezed after it: "account #" becomes "account  number", which the rule's single space would miss
+  const looksSecret = (s) => SENSITIVE_RE.test(forSecretCheck(s).replace(/\s+/g, " "));
   const labelOf = (el) => [...(el.labels || [])].map((l) => l.textContent).join(" ") + " " + (el.closest("fieldset")?.querySelector("legend")?.textContent || "") + " " + (el.getAttribute("aria-label") || "") + " " + (el.placeholder || "");
-  const secret = (el) => el.type === "password" || /^cc-|one-time-code/.test(el.autocomplete || "") || SENSITIVE_RE.test(`${labelOf(el)} ${el.name} ${el.id} ${el.autocomplete || ""}`);
+  const secret = (el) => el.type === "password" || /^cc-|one-time-code/.test(el.autocomplete || "") || looksSecret(`${labelOf(el)} ${el.name} ${el.id} ${el.autocomplete || ""}`);
   // what FormData would send, but decided control by control so a secret never rides on a shared name
   const entries = () => [...form.elements].flatMap((el) => {
     if (!el.name || el.disabled || el.tagName === "BUTTON" || /^(submit|button|reset|image|file)$/.test(el.type) || secret(el)) return [];
@@ -60,11 +64,14 @@ function startAssistant() {
     save.onclick = () => { localStorage.setItem(key, JSON.stringify(entries())); save.textContent = "✓ Draft saved on this phone"; };
     extra.append(save);
     let draft = (() => { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; } })();
-    if (!Array.isArray(draft)) draft = null;
+    if (!Array.isArray(draft)) { localStorage.removeItem(key); draft = null; }
     else {
-      // drafts saved by older versions may hold a secret: drop it from this phone now
-      const clean = draft.filter((p) => Array.isArray(p) && ![...form.querySelectorAll(`[name="${CSS.escape(String(p[0]))}"]`)].some(secret));
-      if (clean.length !== draft.length) localStorage.setItem(key, JSON.stringify(clean));
+      // a draft from an older version, or of a form that has changed since, may hold a secret: keep only answers
+      // whose name is not secret-looking and still belongs to a field here that is not secret; the rest leaves this phone now
+      const fields = (k) => [...form.querySelectorAll(`[name="${CSS.escape(k)}"]`)];
+      const clean = draft.filter((p) => Array.isArray(p) && !looksSecret(String(p[0])) && fields(String(p[0])).length > 0 && !fields(String(p[0])).some(secret));
+      if (!clean.length) localStorage.removeItem(key);
+      else if (clean.length !== draft.length) localStorage.setItem(key, JSON.stringify(clean));
       draft = clean;
     }
     if (draft?.length) {
