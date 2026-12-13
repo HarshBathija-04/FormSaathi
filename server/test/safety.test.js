@@ -263,3 +263,19 @@ test("the on-screen Submit button only asks; nothing is submitted until a clear 
   assert.equal(clicks, 1);
   st.submitBtn = null;
 });
+
+test("language: romanised Hindi is Hinglish, and Hinglish is not thrown off by English words", () => {
+  const L = (text, lang) => ctx.FS.agent.langOf(text, lang);
+  // English → Hinglish (never Hindi script) when the person talks in romanised Hindi, alone or mixed
+  for (const s of ["mera naam Ram hai", "my naam Ram hai", "mujhe account kholna hai", "theek hai ji aage chalo", "haan ji bilkul sahi hai"]) assert.equal(L(s, "en"), "hinglish", s);
+  // Hinglish stays Hinglish: English sentences and mixed ones are normal in Hinglish
+  for (const s of ["my name is Ram", "I want to open an account", "please help me with this form", "mera email ram at gmail dot com hai"]) assert.equal(L(s, "hinglish"), null, s);
+  // English stays English: plain English, names, short answers, addresses
+  for (const s of ["my name is Ram", "I want to open a savings account", "Ram Kumar", "yes", "12 MG Road Indore"]) assert.equal(L(s, "en"), null, s);
+  // Hindi (script) → English for a plain English sentence; → Hinglish for typed romanised Hindi
+  assert.equal(L("I want to fill this form in English please", "hi"), "en");
+  assert.equal(L("mera naam Ram hai", "hi"), "hinglish");
+  // a different script still switches
+  assert.equal(L("मेरा नाम राम है", "en"), "hi");
+  assert.equal(L("मेरा नाम राम है", "hinglish"), "hi");
+});

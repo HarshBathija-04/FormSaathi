@@ -868,25 +868,31 @@
   }
   const SCRIPTS = [["ta", /[\u0B80-\u0BFF]/g], ["bn", /[\u0980-\u09FF]/g], ["te", /[\u0C00-\u0C7F]/g], ["kn", /[\u0C80-\u0CFF]/g], ["gu", /[\u0A80-\u0AFF]/g], ["hi", /[\u0900-\u097F]/g]];
   const ENGLISH = /(?<![\p{L}])(the|is|my|i|am|want|what|please|you|and|this|how|need|help|can|do|don'?t)(?![\p{L}])/giu;
-  const HINDI_ROMAN = /(?<![\p{L}])(hai|mera|meri|kya|nahi|nahin|mujhe|haan|kaise|aap|batao|karna|chahiye|hoon)(?![\p{L}])/giu;
-  // Only clear evidence switches: a different script, or a full English / romanised-Hindi sentence.
-  // Names and short answers never do, and it switches at most once on its own.
-  function autoLang(text) {
-    if (!st.autoLang) return null;
+  // common Hindi words as people type or say them in Roman letters; none is also a common English word ("to", "hi", "main" are left out)
+  const HINDI_ROMAN = /(?<![\p{L}])(hai|hain|ho|mera|meri|mere|kya|nahi|nahin|nhi|mujhe|haan|han|kaise|aap|apna|apni|batao|bataiye|bolo|boliye|karna|karo|kariye|kijiye|dijiye|chahiye|hoon|naam|theek|thik|accha|acha|achha|ji|aur|mein|ki|ka|ke|ko|se|tha|thi|raha|rahi|kaun|kab|kahan|kyun|kitna|wala|wali|sahi|galat|yeh|ye|woh|wo|hamara|humara|ghar|kar)(?![\p{L}])/giu;
+  // What how someone talks says about their language, or null when it says nothing clear.
+  // Romanised Hindi, alone or mixed with English, is Hinglish: never Hindi script, never English.
+  // Hinglish already mixes in English words, so an English sentence never moves it; only Hindi (script) moves to English.
+  function langOf(text, lang) {
     const letters = (text.match(/\p{L}/gu) || []).length;
     if (letters < 4) return null;
+    for (const [code, re] of SCRIPTS) {
+      const n = (text.match(re) || []).length;
+      if (n / letters > 0.5) return code === "hi" && ["hi", "mr"].includes(lang) ? null : code;
+    }
+    if (P.norm(text).split(" ").length < 3) return null;
+    const hindi = (text.match(HINDI_ROMAN) || []).length, english = (text.match(ENGLISH) || []).length;
+    if (hindi >= 2 && lang !== "hinglish") return "hinglish";
+    if (lang === "hi" && english >= 2 && !hindi) return "en";
+    return null;
+  }
+  // Only clear evidence switches, names and short answers never do, and it switches at most once on its own.
+  function autoLang(text) {
+    if (!st.autoLang) return null;
     // "रमेश कुमार" for the name, "रामपुर" for the village: a short answer to a free-text question is just the value
     const f = cur();
     if (["ask", "confirm"].includes(st.mode) && f && ["name", "text", "username"].includes(f.kind) && P.norm(text).split(" ").length <= 3) return null;
-    for (const [code, re] of SCRIPTS) {
-      const n = (text.match(re) || []).length;
-      if (n / letters > 0.5) return code === "hi" && ["hi", "mr"].includes(st.lang) ? null : code;
-    }
-    const words = P.norm(text).split(" ").length;
-    if (words < 3) return null;
-    if (["hi", "hinglish"].includes(st.lang) && (text.match(ENGLISH) || []).length >= 2 && !(text.match(HINDI_ROMAN) || []).length) return "en";
-    if (st.lang === "en" && (text.match(HINDI_ROMAN) || []).length >= 2) return "hi";
-    return null;
+    return langOf(text, st.lang);
   }
 
   function langQuestion() {
@@ -1130,5 +1136,5 @@
   const origSetState = ui.setState;
   ui.setState = (s, msg) => { st._listening = s === "listening"; origSetState(s, msg); };
 
-  FS.agent = { handlers, state: st, handle, startSession, clearYes, secretSaid, maskSecrets }; // the last three: for tests
+  FS.agent = { handlers, state: st, handle, startSession, clearYes, secretSaid, maskSecrets, langOf }; // the last four: for tests
 })();
