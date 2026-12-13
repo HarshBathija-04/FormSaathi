@@ -23,9 +23,54 @@ function startAssistant() {
     e.preventDefault();
     if (!form.reportValidity()) return;
     sessionStorage.setItem("formsaathi.filled", JSON.stringify([...new FormData(form)]));
+    sessionStorage.removeItem("formsaathi.partial");
+    localStorage.removeItem(key); // a finished form needs no draft
     location.href = "/app/done";
   });
   window.FORMSAATHI_PROMPT = true; // show "Form detected — fill it by speaking?" instead of opening straight away
+  // Secrets are never written to a draft or printed early: the person types those at the very end.
+  const secret = (el) => el.type === "password" || /otp|one-time|aadhaa?r|\bpin\b|cvv|card|password/i.test(`${el.name} ${el.id} ${el.autocomplete}`);
+  const entries = () => [...new FormData(form)].filter(([k]) => { const el = form.elements[k]; return !(el && el.type && secret(el)); });
+  const extra = document.createElement("div");
+  extra.style.cssText = "display:flex;gap:10px;flex-wrap:wrap";
+  // "Print what's filled so far": no checks, a page marked as partly filled
+  const partial = Object.assign(document.createElement("button"), { type: "button", className: "btn alt", textContent: "Print what’s filled so far" });
+  partial.style.flex = "1";
+  partial.onclick = () => {
+    sessionStorage.setItem("formsaathi.filled", JSON.stringify(entries()));
+    sessionStorage.setItem("formsaathi.partial", "1");
+    location.href = "/app/done";
+  };
+  extra.append(partial);
+  // "Save draft": kept in this phone's storage only, never sent anywhere, and never on the shared kiosk
+  const key = "formsaathi.draft." + (form.querySelector('[name="form"]')?.value || location.pathname);
+  if (!KIOSK) {
+    const save = Object.assign(document.createElement("button"), { type: "button", className: "btn alt", textContent: "Save draft on this phone" });
+    save.style.flex = "1";
+    save.onclick = () => { localStorage.setItem(key, JSON.stringify(entries())); save.textContent = "✓ Draft saved on this phone"; };
+    extra.append(save);
+    const draft = (() => { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; } })();
+    if (draft?.length) {
+      const bar = document.createElement("p");
+      bar.className = "hint";
+      bar.innerHTML = 'You have a saved draft of this form. <button type="button" class="btn alt" style="margin-top:8px">Continue my draft</button><button type="button" class="btn alt" style="margin-top:8px">Delete it</button>';
+      const [use, del] = bar.querySelectorAll("button");
+      use.onclick = () => {
+        for (const [k, v] of draft) {
+          const els = form.querySelectorAll(`[name="${CSS.escape(k)}"]`);
+          els.forEach((el) => {
+            if (el.type === "radio" || el.type === "checkbox") el.checked = el.value === v;
+            else if (el.type !== "hidden") el.value = v;
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+        }
+        bar.remove();
+      };
+      del.onclick = () => { localStorage.removeItem(key); bar.remove(); };
+      form.before(bar);
+    }
+  }
+  form.append(extra);
   const s = document.createElement("script");
   s.src = "/ext/demo-loader.js";
   document.body.appendChild(s);
@@ -42,7 +87,7 @@ if (!document.querySelector("form") && !KIOSK && !/\/scan$/.test(location.pathna
   .fs-sheet a:hover{background:#F0D7FF}`;
   document.head.appendChild(css);
   const sheet = Object.assign(document.createElement("nav"), { className: "fs-sheet", hidden: true, ariaLabel: "Fill a form" });
-  sheet.innerHTML = '<a href="/app/scan">📷 Scan a paper form</a><a href="/app/bank">🏦 Open a bank account</a><a href="/app/hospital">🏥 Hospital registration</a><a href="/app/explain">📖 Explain a document</a>';
+  sheet.innerHTML = '<a href="/app/scan">📷 Scan a paper form</a><a href="/app/bank">🏦 Open a bank account</a><a href="/app/hospital">🏥 Hospital registration</a><a href="/app/explain">📖 Explain a document</a><a href="/app/verify">🔏 Verify a signed form</a>';
   const bub = Object.assign(document.createElement("button"), { className: "fs-bub", ariaLabel: "FormSaathi: fill a form by voice" });
   bub.setAttribute("aria-expanded", "false");
   bub.innerHTML = '<img src="/favicon.png" alt="" width="38" height="38" style="display:block">'; // the FormSaathi favicon mark

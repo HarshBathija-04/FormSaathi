@@ -39,7 +39,7 @@ dt { color: var(--muted); font-size: 14px; margin-top: 12px; } dd { margin: 2px 
 .sig { background: #EEF6F2; border: 1.6px solid var(--green); border-radius: 16px; padding: 14px 18px; margin-top: 16px; font-size: 14px; }
 .sig div { margin-top: 6px; } .sig code { font-size: 12px; word-break: break-all; background: var(--sand); padding: 1px 5px; border-radius: 6px; }
 .sigbtns { display: flex; gap: 10px; flex-wrap: wrap; } .sigbtns .btn { flex: 1; min-width: 140px; font-size: 15px; min-height: 46px; margin-top: 12px; }
-@media print { .sig { border: 1px solid #000; } .sigbtns, #verdict { display: none !important; } }
+@media print { .sig { border: 1px solid #000; } .sigbtns, #verdict, #padBox { display: none !important; } }
 
 /* kiosk: a shared touchscreen at a reception desk, used standing at arm's length */
 .kiosk body { font-size: 21px; }

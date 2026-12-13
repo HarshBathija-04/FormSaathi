@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFEB">
+<title>Verify a signed form · FormSaathi</title>
+<link rel="manifest" href="/app/manifest.json">
+<link rel="icon" href="/app/icon-192.png">
+<link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+<header><a href="/app/" id="back" aria-label="Back">‹</a><img class="mark" src="/app/icon-192.png" alt=""><h1>Verify a signed form</h1></header>
+<main>
+  <p class="lead">Got a form filled with FormSaathi? Upload its signed copy to check that not a single answer was changed after it was signed.<br>जाँचें कि भरे हुए फ़ॉर्म में बाद में कोई बदलाव तो नहीं हुआ।</p>
+  <label class="card" for="file" style="margin:0 0 14px;font-weight:400"><div class="ic">🔏</div><div><b>Upload the signed copy</b><span>the FormSaathi-signed-….json file</span></div></label>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+  <p class="foot">The file is checked on this device. Only its fingerprint is sent to confirm the signature.</p>
+  <p id="verdict" class="hint" hidden aria-live="polite" style="font-weight:700;font-size:18px"></p>
+  <section id="doc" hidden>
+    <h2 id="title"></h2>
+    <p class="foot" id="when"></p>
+    <dl id="out"></dl>
+    <figure id="sigFig" hidden style="margin:16px 0 0"><img id="sigImg" alt="Signature in the file" style="max-width:280px;height:auto;border-bottom:1px solid #1A1A1A"><figcaption class="foot">Signature of applicant</figcaption></figure>
+  </section>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  if (sessionStorage.getItem("formsaathi.kiosk") === "1") $("back").href = "/app/kiosk";
+  const say = (t, ok) => { $("verdict").hidden = false; $("verdict").textContent = t; $("verdict").style.background = ok === true ? "#E9F4EF" : ok === false ? "#FFE3D9" : ""; };
+  // the same fingerprint the result page signs: title, each question and answer, then the drawn signature
+  async function fingerprint(f) {
+    const drawn = f.signatureImage ? [["Signature image", f.signatureImage]] : [];
+    const bytes = new TextEncoder().encode(JSON.stringify([String(f.title).trim(), ...f.answers.map(([q, a]) => [String(q).trim(), String(a).trim()]), ...drawn]));
+    return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  $("file").onchange = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    $("doc").hidden = true;
+    let f;
+    try { f = JSON.parse(await file.text()); } catch { return say("This isn’t a FormSaathi signed copy.", false); }
+    if (f?.formsaathi !== "signed-form-v1" || !Array.isArray(f.answers) || !f.sig || !f.t) return say("This isn’t a FormSaathi signed copy.", false);
+    // show what the file says, as text only
+    $("title").textContent = f.title;
+    $("when").textContent = "Signed on " + new Date(f.t).toLocaleString() + " · key " + (f.keyId || "?");
+    $("out").replaceChildren(...f.answers.flatMap(([q, a]) => [Object.assign(document.createElement("dt"), { textContent: q }), Object.assign(document.createElement("dd"), { textContent: a })]));
+    const img = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(f.signatureImage || "");
+    $("sigFig").hidden = !img;
+    if (img) $("sigImg").src = f.signatureImage;
+    $("doc").hidden = false;
+    const hash = await fingerprint(f);
+    if (hash !== f.hash) return say("❌ Changed after signing: the answers in this file don’t match its fingerprint.", false);
+    say("Checking the signature…");
+    const r = await fetch("/api/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hash, t: f.t, sig: f.sig }) }).then((x) => x.json()).catch(() => ({}));
+    if (r.valid === undefined) return say("Couldn’t reach FormSaathi to check the signature. Try again.");
+    say(r.valid ? "✅ Genuine: signed by FormSaathi and not changed since." : "❌ Not genuine: the signature doesn’t match. It was changed, or signed with a different key.", r.valid);
+  };
+</script>
+<script src="/app/app.js"></script>
+</body>
+</html>

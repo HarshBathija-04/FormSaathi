@@ -18,4 +18,5 @@ test("explain: model output is cleaned and capped", () => {
   assert.equal(out.title, "i Bill /i");
   assert.equal(out.points.length, 8);
   assert.deepEqual(out.todo, []);
+  assert.deepEqual(out.careful, []);
 });

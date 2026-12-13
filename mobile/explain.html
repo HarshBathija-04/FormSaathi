@@ -28,6 +28,8 @@
     <h2 id="title"></h2>
     <p id="summary" style="font-size:19px"></p>
     <div id="pointsWrap"><h3 style="font:500 22px var(--serif);margin:18px 0 6px">Important</h3><ul id="points"></ul></div>
+    <div id="carefulWrap" class="hint" style="background:#FFE3D9"><h3 style="font:500 22px var(--serif);margin:0 0 6px">⚠️ Read carefully before you sign</h3><ul id="careful"></ul></div>
+    <div id="unclearWrap"><h3 style="font:500 22px var(--serif);margin:18px 0 6px">❓ Ask about these first</h3><ul id="unclear"></ul></div>
     <div id="todoWrap"><h3 style="font:500 22px var(--serif);margin:18px 0 6px">What you need to do</h3><ul id="todo"></ul></div>
     <button class="btn" id="speak">🔊 Read it out again</button>
     <button class="btn alt" id="again">Explain another document</button>
@@ -67,8 +69,10 @@
       $("summary").textContent = res.summary;
       fill("points", res.points);
       fill("todo", res.todo);
+      fill("careful", res.careful || []);
+      fill("unclear", res.unclear || []);
       $("out").hidden = false;
-      speech = [res.title, res.summary, ...res.points, ...res.todo].filter(Boolean).join(". ");
+      speech = [res.title, res.summary, ...(res.careful || []), ...res.points, ...(res.unclear || []), ...res.todo].filter(Boolean).join(". ");
       readOut();
     } catch { say("Couldn't reach FormSaathi. Check the internet and try again."); }
     e.target.value = "";

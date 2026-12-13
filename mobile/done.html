@@ -13,13 +13,21 @@
 <header><a href="/app/" aria-label="Back">‹</a><img class="mark" src="/app/icon-192.png" alt=""><h1>Your filled form</h1></header>
 <main>
   <h2 id="title"></h2>
+  <p id="partial" class="hint" hidden>Partly filled: this is not the complete form yet.</p>
   <dl id="out"></dl>
+  <section id="padBox" class="sig">
+    <b>✍️ Sign with your finger</b>
+    <canvas id="pad" aria-label="Signature pad: draw your signature with a finger or stylus" style="display:block;width:100%;height:160px;margin-top:8px;background:#fff;border:1.6px dashed var(--sand);border-radius:12px;touch-action:none"></canvas>
+    <div class="sigbtns"><button class="btn alt" id="padClear" type="button">Clear</button><button class="btn alt" id="padAdd" type="button">Add my signature</button></div>
+  </section>
+  <figure id="sigFig" hidden style="margin:16px 0 0"><img id="sigImg" alt="Your signature" style="max-width:280px;height:auto;border-bottom:1px solid #1A1A1A"><figcaption class="foot">Signature of applicant</figcaption></figure>
   <section id="sigBox" class="sig" hidden>
     <b>🔏 Digitally signed by FormSaathi</b>
     <div>Fingerprint (SHA-256): <code id="sigHash"></code></div>
     <div>Signed on: <span id="sigTime"></span> · Key: <code id="sigKey"></code></div>
     <div>Signature: <code id="sigVal"></code></div>
     <p class="foot" style="margin:8px 0 0">This signature proves these exact answers existed at the time shown. The office compares it with the copy it received: if any answer differs, the fingerprint will not match.</p>
+    <div class="sigbtns"><button class="btn alt" id="dl" type="button">Download signed copy</button><a class="btn alt" href="/app/verify">Verify a signed copy</a></div>
     <div class="sigbtns"><button class="btn alt" id="check">Check signature</button><button class="btn alt" id="tamper">Try changing an answer</button></div>
     <p id="verdict" style="font-weight:700;margin:10px 0 0" aria-live="polite"></p>
   </section>
@@ -37,17 +45,21 @@
     out.append(dt, dd);
   }
   if (!q.length) out.textContent = "Nothing filled yet.";
+  if (sessionStorage.getItem("formsaathi.partial") === "1") document.getElementById("partial").hidden = false;
 
   // Fingerprint = SHA-256 of exactly what is printed (title, then each question and answer). Only the
   // fingerprint goes to the server to be signed; the answers never leave this phone.
   const $ = (id) => document.getElementById(id);
+  const answers = () => [...out.querySelectorAll("dt")].map((dt) => [dt.textContent.trim(), dt.nextElementSibling.textContent.trim()]);
   async function fingerprint() {
     const pairs = [...out.querySelectorAll("dt")].map((dt) => [dt.textContent.trim(), dt.nextElementSibling.textContent.trim()]);
-    const bytes = new TextEncoder().encode(JSON.stringify([$("title").textContent.trim(), ...pairs]));
+    // the drawn signature is part of what is signed: swapping it breaks the match too
+    const drawn = $("sigFig").hidden ? [] : [["Signature image", $("sigImg").src]];
+    const bytes = new TextEncoder().encode(JSON.stringify([$("title").textContent.trim(), ...pairs, ...drawn]));
     return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
   let signed = null;
-  const signing = (async () => {
+  const sign = async () => {
     if (!q.length || !crypto.subtle) return;
     try {
       signed = await fetch("/api/sign", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hash: await fingerprint() }) }).then((r) => r.json());
@@ -58,7 +70,38 @@
       $("sigVal").textContent = signed.sig;
       $("sigBox").hidden = false;
     } catch { /* offline: the form still prints, just unsigned */ }
-  })();
+  };
+  sign();
+
+  // Signature pad: finger, stylus or mouse. Only the drawing's image goes into the fingerprint.
+  const pad = $("pad"), ctx = pad.getContext("2d");
+  let drawing = false, inked = false;
+  const fit = () => { const r = pad.getBoundingClientRect(); pad.width = r.width * devicePixelRatio; pad.height = r.height * devicePixelRatio; ctx.scale(devicePixelRatio, devicePixelRatio); ctx.lineWidth = 2.5; ctx.lineCap = "round"; ctx.strokeStyle = "#1A1A1A"; };
+  fit();
+  const at = (e) => { const r = pad.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  pad.onpointerdown = (e) => { drawing = true; pad.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...at(e)); };
+  pad.onpointermove = (e) => { if (!drawing) return; ctx.lineTo(...at(e)); ctx.stroke(); inked = true; };
+  pad.onpointerup = pad.onpointercancel = () => { drawing = false; };
+  $("padClear").onclick = () => { ctx.clearRect(0, 0, pad.width, pad.height); inked = false; };
+  $("padAdd").onclick = async () => {
+    if (!inked) { $("padAdd").textContent = "Draw your signature first"; return; }
+    $("sigImg").src = pad.toDataURL("image/png");
+    $("sigFig").hidden = false;
+    $("padBox").hidden = true;
+    $("verdict").textContent = "";
+    await sign(); // signed again, now with the drawn signature included
+  };
+  // The signed copy: what is printed, plus the signature, in one file to keep or send. Anyone can
+  // upload it at /app/verify to check that nothing was changed after signing.
+  $("dl").onclick = () => {
+    if (!signed?.sig) return;
+    const file = { formsaathi: "signed-form-v1", title: $("title").textContent.trim(), answers: answers(),
+      signatureImage: $("sigFig").hidden ? null : $("sigImg").src, hash: signed.hash, t: signed.t, sig: signed.sig, keyId: signed.keyId };
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: "application/json" })),
+      download: `FormSaathi-signed-${file.title.replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 40)}.json` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
   $("check").onclick = async () => {
     const hash = await fingerprint();
     const r = await fetch("/api/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hash, t: signed.t, sig: signed.sig }) }).then((x) => x.json()).catch(() => ({}));
@@ -72,13 +115,13 @@
     $("verdict").textContent = "Change any answer, then tap Check signature.";
     $("verdict").style.color = "";
   };
-  // kiosk: print straight away (Chrome started with --kiosk-printing prints with no dialog), then wipe
-  // this person's answers and go back to the start screen for the next person
+  // kiosk: once printed (Chrome started with --kiosk-printing prints with no dialog), wipe this
+  // person's answers and go back to the start screen for the next person
   if (sessionStorage.getItem("formsaathi.kiosk") === "1") {
     const next = () => { sessionStorage.removeItem("formsaathi.filled"); location.href = "/app/kiosk"; };
     document.querySelector('a.btn').href = "/app/kiosk";
     document.querySelector('a.btn').onclick = (e) => { e.preventDefault(); next(); };
-    if (q.length) { addEventListener("afterprint", () => setTimeout(next, 15000)); signing.then(() => setTimeout(print, 300)); } // print once the signature is on the page
+    if (q.length) addEventListener("afterprint", () => setTimeout(next, 15000)); // printed after they sign, when they tap Print
   }
 </script>
 <script src="/app/app.js"></script>
