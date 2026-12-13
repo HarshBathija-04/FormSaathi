@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "mobile/verify.html"
+        ],
+        "createdAt": "2026-12-13T08:17:58.884Z",
+        "reason": "Claude: sigImg sits in a hidden figure and gets its src at runtime from the opened signed file"
+      }
+    ]
+  }
+}
