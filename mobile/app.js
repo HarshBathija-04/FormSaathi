@@ -41,7 +41,7 @@ if (!document.querySelector("form") && !KIOSK && !/\/scan$/.test(location.pathna
   .fs-sheet a:hover{background:#F0D7FF}`;
   document.head.appendChild(css);
   const sheet = Object.assign(document.createElement("nav"), { className: "fs-sheet", hidden: true, ariaLabel: "Fill a form" });
-  sheet.innerHTML = '<a href="/app/scan">📷 Scan a paper form</a><a href="/app/bank">🏦 Open a bank account</a><a href="/app/hospital">🏥 Hospital registration</a><a href="/app/explain">📖 Explain a document</a>';
+  sheet.innerHTML = '<a href="/app/live">🎥 Live: show and talk</a><a href="/app/scan">📷 Scan a paper form</a><a href="/app/bank">🏦 Open a bank account</a><a href="/app/hospital">🏥 Hospital registration</a><a href="/app/explain">📖 Explain a document</a>';
   const bub = Object.assign(document.createElement("button"), { className: "fs-bub", ariaLabel: "FormSaathi: fill a form by voice" });
   bub.setAttribute("aria-expanded", "false");
   bub.innerHTML = '<img src="/favicon.png" alt="" width="38" height="38" style="display:block">'; // the FormSaathi favicon mark

@@ -30,3 +30,26 @@ To print with no dialog and lock the screen to FormSaathi, start Chrome like thi
 ## What is stored
 
 Scanned forms keep only the blank template (title and questions) on the device, for reuse; never on the kiosk. Answers live only in the tab's sessionStorage until the result page, and the kiosk wipes them after printing or 2 idle minutes.
+
+## Form template library (data architecture)
+
+```
+phone / kiosk camera ──photo──▶ /api/digitize ──▶ Groq vision ──▶ questions + form details
+                                     │                              (who issues it, purpose, documents)
+                                     ▼
+                     SQLite `templates` table (server/src/templates.js)
+                     title · questions · organisation · purpose · documents · help · verified
+                     ── no column for answers; conversations are never written anywhere ──
+                                     ▲
+ company view (/app/company) ──edit details / "Fill from our website"──┘
+                                     (Scrapingdog reads the site, Groq turns it into details)
+```
+
+- Every scan adds the blank form to the shared library (the same form scanned again just counts up). Everyone can pick it from "Form library" on the scan page without a photo, and sees the company's notes before the questions start.
+- Company edits need `FORMSAATHI_ADMIN_KEY` (sent as `X-Admin-Key`); with no key set, only the server's own machine may edit.
+- What a person says or types, their answers, and live-mode camera frames are used in memory for one reply and never stored.
+- Database file: `server/data/formsaathi.db`, or `FORMSAATHI_DB`. On Render's free plan the disk resets on each deploy: attach a disk or move to a hosted database before relying on it.
+
+## Live mode
+
+`live.html`: the camera stays on and the mic keeps listening. Each time the person finishes a sentence, the current frame and what they said go to `/api/live` (Groq vision, about one second) and the reply is spoken. Talking over FormSaathi, or tapping the button, stops it mid-sentence so the person can carry on, like a video call. Shortcut: this is turn by turn with fast replies, not a streaming audio model.
