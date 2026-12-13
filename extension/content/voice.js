@@ -160,7 +160,7 @@
           const silent = !err || err === "no-speech" || (err === "aborted" && !heard);
           // nothing heard yet and nothing went wrong → listen again, until timeoutMs
           if (silent && Date.now() < started + timeoutMs - 1500) return setTimeout(startOne, 150);
-          finish({ error: err && err !== "aborted" ? err : "no-speech" });
+          finish({ error: err || "no-speech" }); // keep "aborted": after an interruption it must not pass for silence
         };
         try { r.start(); } catch (e) { finish(parts.length ? result() : { error: String(e.message || e) }); }
       };

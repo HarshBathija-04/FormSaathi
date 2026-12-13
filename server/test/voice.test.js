@@ -44,3 +44,9 @@ test("voice: a half-heard follow-up still ends the answer after the pause, not a
   assert.equal(r.text, "98765");
   assert.ok(Date.now() - t0 < 1500, `ended after ${Date.now() - t0} ms; the pause is 200 ms`);
 });
+
+test("voice: a recognizer that keeps aborting reports 'aborted', not silence", async () => {
+  const voice = load(Array.from({ length: 50 }, () => [["error", "aborted"]]));
+  const r = await voice.listen("en-IN", { timeoutMs: 1600 });
+  assert.equal(r.error, "aborted");
+});

@@ -159,12 +159,13 @@
     ui.say(show || text, { kind, title });
     ui.setState("speaking");
     // the person may answer before the question ends: stop talking and go straight to listening
+    let barged = ""; // the words that interrupted it are the start of the answer: keep them
     const stopWatch = listen && (await voice.micPermission()) === "granted"
-      ? voice.bargeWatch(L().recog, show || text, () => { if (my === st.turn) voice.stopSpeaking(); }) : () => {};
+      ? voice.bargeWatch(L().recog, show || text, (t) => { if (my === st.turn) { barged = t; voice.stopSpeaking(); } }) : () => {};
     await voice.speak(text, L().tts);
     stopWatch();
     if (my !== st.turn || st.paused) return false; // interrupted (stop / pause / typed input / edit)
-    if (listen) await listenOnce(my);
+    if (listen) await listenOnce(my, barged);
     else ui.setState("idle");
     return my === st.turn && !st.paused;
   }
@@ -184,21 +185,28 @@
     return { pauseMs: 1100, timeoutMs: 15000, maxMs: 30000 };
   }
 
-  async function listenOnce(my) {
+  // `said`: words already heard while the question was being spoken (the person talked over it)
+  async function listenOnce(my, said = "") {
     if ((await voice.micPermission()) === "denied") {
       if (my === st.turn) ui.setState("error", T("errMic"));
       return;
     }
     if (my !== st.turn || st.paused) return;
     ui.setState("listening");
-    const r = await voice.listen(L().recog, { ...listenTiming(), onInterim: (x) => ui.heard(maskSecrets(x), true) });
+    if (said) ui.heard(maskSecrets(said), true);
+    // after an interruption they may already be done: wait only briefly for more, not the full 15 s
+    const timing = said ? { ...listenTiming(), timeoutMs: 2000 } : listenTiming();
+    const r = await voice.listen(L().recog, { ...timing, onInterim: (x) => ui.heard(maskSecrets(`${said} ${x}`.trim()), true) });
     if (my !== st.turn || st.paused) return;
-    if (r.error) return onListenError(r.error);
+    // only plain silence means "that was the whole answer"; a mic or network error is still an error
+    if (r.error && (!said || r.error !== "no-speech")) return onListenError(r.error);
     st.silence = 0;
     ui.setState("processing");
     await FS.sleep(60); // let "Understanding your answer…" paint before the reply starts
     if (my !== st.turn) return;
-    handle(r.text, r.alts || [], r.confidence);
+    if (!said) return handle(r.text, r.alts || [], r.confidence);
+    // they finished the sentence after interrupting (or stopped right there): one answer, not two
+    handle(`${said} ${r.error ? "" : r.text}`.trim(), [], r.error ? 1 : r.confidence);
   }
 
   function onListenError(err) {

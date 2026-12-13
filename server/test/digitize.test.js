@@ -17,5 +17,9 @@ test("digitize: model output is cleaned and capped before it reaches the page", 
   assert.equal(out.fields[2].kind, "text"); // a choice with one option is just a text box
   assert.equal(out.fields[3].kind, "text");
   assert.equal(out.fields[0].required, true);
-  assert.deepEqual(checkFields(null), { title: "Scanned form", fields: [], meta: { organisation: "", purpose: "", documents: [] } });
+  assert.deepEqual(checkFields(null), { title: "Scanned form", blank: false, fields: [], meta: { organisation: "", purpose: "", documents: [] } });
+  // only a form the model calls blank may join the shared library; a filled or unsure one never does
+  assert.equal(checkFields({ filled: false }).blank, true);
+  assert.equal(checkFields({ filled: true }).blank, false);
+  assert.equal(checkFields({ filled: "false" }).blank, false);
 });

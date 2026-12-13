@@ -15,3 +15,20 @@ test("templates: the same blank form scanned twice is one entry; metadata can be
   assert.equal(listTemplates()[0].verified, true);
   assert.equal(updateMeta("0000000000000000", {}), null);
 });
+
+test("templates: a scan joins the shared library only when the model says the form is blank", async () => {
+  const { digitize } = await import("../src/digitize.js");
+  const realFetch = globalThis.fetch;
+  process.env.GROQ_API_KEY ||= "test";
+  const scan = async (filled, title) => {
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ filled, title, fields: [{ label: "Name", kind: "text" }] }) } }] }) });
+    try { return await digitize({ image: "data:image/png;base64,AAAA" }); } finally { globalThis.fetch = realFetch; }
+  };
+  const blank = await scan(false, "Blank form");
+  assert.ok(blank.id && getTemplate(blank.id));
+  for (const [filled, title] of [[true, "Filled form"], [undefined, "Unsure form"]]) {
+    const out = await scan(filled, title);
+    assert.equal(out.id, undefined);
+    assert.ok(!listTemplates().some((t) => t.title === title));
+  }
+});

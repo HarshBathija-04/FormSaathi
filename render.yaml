@@ -22,6 +22,9 @@ services:
       # Ed25519 private key (PEM) that signs filled forms; without it signatures reset on each deploy
       - key: FORMSAATHI_SIGNING_KEY
         sync: false
+      # lets the company page (/app/company.html) edit the form library; Render makes a random one, read it in the dashboard
+      - key: FORMSAATHI_ADMIN_KEY
+        generateValue: true
       # public addresses (Render's fromService "host" is the private-network name, which browsers can't reach)
       - key: BANK_URL
         value: https://formsaathi-bank.onrender.com
