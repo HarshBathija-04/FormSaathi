@@ -3,7 +3,7 @@
 (() => {
   if (window.FS) return;
   const isExtension = typeof chrome !== "undefined" && !!(chrome.runtime && chrome.runtime.id);
-  const FS = (window.FS = { isExtension, version: "0.1.0" });
+  const FS = (window.FS = { isExtension, version: "0.2.0" });
 
   // Only preferences (language, speaking speed) are remembered. No answers are ever stored.
   FS.store = {
