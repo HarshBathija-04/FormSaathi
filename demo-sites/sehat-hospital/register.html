@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div class="trybar"><div class="wrap">FormSaathi demo site 2 (no context file). Extension not installed?
+<div class="trybar"><div class="wrap">FormSaathi demo site 2 (no context file).<span id="tryMsg">Extension not installed?</span>
   <button type="button" id="tryFs"><img class="fsmark" src="/favicon.png" alt="">Try FormSaathi on this page</button></div></div>
 <header><div class="wrap"><div class="logo">Sehat <span>District Hospital</span></div>
 <nav><a href="/">Home</a><a href="/register">OPD Registration</a><a href="/about">About</a><a href="/faq">Patient FAQ</a><a href="/contact">Contact</a></nav></div></header>
@@ -69,6 +69,15 @@
     document.getElementById('insWrap').style.display = on ? '' : 'none';
     document.getElementById('polWrap').style.display = on ? '' : 'none';
   }));
+  // FormSaathi marks <html data-formsaathi> once it runs here (extension or demo loader): then say so instead of offering to load it
+  const fsRunning = () => {
+    const m = document.documentElement.dataset.formsaathi;
+    if (!m) return;
+    document.getElementById('tryMsg').textContent = m === 'extension' ? 'The FormSaathi extension is running: tap the orange mic.' : 'FormSaathi is running on this page: tap the orange mic.';
+    document.getElementById('tryFs').hidden = true;
+  };
+  new MutationObserver(fsRunning).observe(document.documentElement, { attributes: true, attributeFilter: ['data-formsaathi'] });
+  fsRunning();
   document.getElementById('tryFs').onclick = () => {
     const s = document.createElement('script'); s.src = '{{FORMSAATHI_API}}/ext/demo-loader.js'; document.body.appendChild(s);
   };

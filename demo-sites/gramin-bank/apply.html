@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div class="trybar"><div class="wrap">FormSaathi demo site 1 (has a context file). Extension not installed?
+<div class="trybar"><div class="wrap">FormSaathi demo site 1 (has a context file).<span id="tryMsg">Extension not installed?</span>
   <button type="button" id="tryFs"><img class="fsmark" src="/favicon.png" alt="">Try FormSaathi on this page</button></div></div>
 <header><div class="wrap"><div class="logo">Gramin <span>Sahayak</span> Bank</div>
 <nav><a href="/">Home</a><a href="/apply">Open Account</a><a href="/about">About</a><a href="/faq">FAQ</a><a href="/help">How to Apply</a><a href="/contact">Contact</a></nav></div></header>
@@ -86,6 +86,15 @@
   // Site's own logic: employer field only for salaried applicants.
   const occ = document.getElementById('occupation');
   occ.addEventListener('change', () => { document.getElementById('employerWrap').hidden = occ.value !== 'salaried'; });
+  // FormSaathi marks <html data-formsaathi> once it runs here (extension or demo loader): then say so instead of offering to load it
+  const fsRunning = () => {
+    const m = document.documentElement.dataset.formsaathi;
+    if (!m) return;
+    document.getElementById('tryMsg').textContent = m === 'extension' ? 'The FormSaathi extension is running: tap the orange mic.' : 'FormSaathi is running on this page: tap the orange mic.';
+    document.getElementById('tryFs').hidden = true;
+  };
+  new MutationObserver(fsRunning).observe(document.documentElement, { attributes: true, attributeFilter: ['data-formsaathi'] });
+  fsRunning();
   document.getElementById('tryFs').onclick = () => {
     const s = document.createElement('script'); s.src = '{{FORMSAATHI_API}}/ext/demo-loader.js'; document.body.appendChild(s);
   };
