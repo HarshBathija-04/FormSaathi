@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "FormSaathi — fill any form by talking",
   "short_name": "FormSaathi",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Voice assistant that helps you fill any online form in Hindi, English, Hinglish and more Indian languages.",
   "permissions": [
     "storage"
