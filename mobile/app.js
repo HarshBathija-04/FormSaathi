@@ -24,6 +24,7 @@ function startAssistant() {
     sessionStorage.setItem("formsaathi.filled", JSON.stringify([...new FormData(form)]));
     location.href = "/app/done";
   });
+  window.FORMSAATHI_PROMPT = true; // show "Form detected — fill it by speaking?" instead of opening straight away
   const s = document.createElement("script");
   s.src = "/ext/demo-loader.js";
   document.body.appendChild(s);

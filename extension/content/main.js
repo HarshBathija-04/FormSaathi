@@ -23,6 +23,12 @@
     if (rate) FS.voice.setRate(rate);
     FS.ui.setRate(FS.voice.getRate());
     FS.log("form detected, mic ready");
+    // Offer help straight away ("Form detected — fill it by speaking?"), unless this is a tiny form
+    // (a login box) or the person already said "Not now" on this page in this tab.
+    const prompt = FS.isExtension || window.FORMSAATHI_PROMPT;
+    let later = null;
+    try { later = sessionStorage.getItem("formsaathi.later"); } catch {}
+    if (prompt && later !== location.pathname && FS.scanner.scan().fields.filter((f) => FS.scanner.isVisible(f.type === "radio" ? f.els[0] : f.el)).length >= 3) FS.ui.detected();
   }
 
   mountIfForm();
@@ -42,5 +48,5 @@
   mo.observe(document.body || document.documentElement, { childList: true, subtree: true });
 
   // Demo mode: open straight away (the user clicked "Try FormSaathi")
-  if (!FS.isExtension) setTimeout(() => { if (mounted) FS.agent.handlers.onMic(); }, 300);
+  if (!FS.isExtension && !window.FORMSAATHI_PROMPT) setTimeout(() => { if (mounted) FS.agent.handlers.onMic(); }, 300);
 })();
