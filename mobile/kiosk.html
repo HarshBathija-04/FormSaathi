@@ -10,7 +10,7 @@
 <script>
   // this screen is shared: start kiosk mode and forget the last person's language and answers
   sessionStorage.setItem("formsaathi.kiosk", "1");
-  sessionStorage.removeItem("formsaathi.filled");
+  ["formsaathi.filled", "formsaathi.partial", "formsaathi.sign"].forEach((k) => sessionStorage.removeItem(k)); // every way back here (idle timeout, after printing) starts clean
   localStorage.removeItem("formsaathi.lang");
 </script>
 </head>

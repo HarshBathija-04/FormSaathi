@@ -76,6 +76,7 @@
   let signed = null, signing = 0;
   const sign = async () => {
     // content changed: the old signature no longer covers it, so it goes now, and only the newest request counts
+    restore(); // "Try changing an answer" edits are a demo: never signed
     const mine = ++signing;
     signed = null;
     $("sigBox").hidden = true;

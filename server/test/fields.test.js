@@ -162,7 +162,10 @@ test("a code delivered by email/phone/SMS is secret; a check-in or registration 
     { name: "promo", attrs: { "aria-label": "Promo code" } },
     { name: "c6", attrs: { "aria-label": "Code received on your registered Indian mobile number" } },
     { name: "booking", attrs: { "aria-label": "Booking code sent via email" } },
+    { name: "c7", attrs: { "aria-label": "Enter the code we emailed you" } },
+    { name: "c8", attrs: { "aria-label": "Code you received" } },
+    { name: "booking2", attrs: { "aria-label": "Booking code we emailed you" } },
   ]);
-  for (const n of ["code", "c2", "c3", "c4", "c5", "c6"]) assert.equal(got[n], true, n);
-  for (const n of ["checkInCode", "regCode", "refCode", "promo", "booking"]) assert.equal(got[n], false, n);
+  for (const n of ["code", "c2", "c3", "c4", "c5", "c6", "c7", "c8"]) assert.equal(got[n], true, n);
+  for (const n of ["checkInCode", "regCode", "refCode", "promo", "booking", "booking2"]) assert.equal(got[n], false, n);
 });
