@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#034F46">
+<title>Hospital registration · FormSaathi</title>
+<link rel="manifest" href="/app/manifest.json">
+<link rel="icon" href="/app/icon.svg">
+<link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+<header><a href="/app/" aria-label="Back">‹</a><h1>Hospital registration</h1></header>
+<main>
+  <p class="hint">Tap the orange mic and answer out loud. बोलकर जवाब दें।</p>
+  <form novalidate>
+    <input type="hidden" name="form" value="OPD registration · Sehat District Hospital">
+    <label for="patientName">Patient's full name *</label><input id="patientName" name="Patient's full name" required autocomplete="name">
+    <label for="age">Age *</label><input type="number" id="age" name="Age" min="0" max="120" required>
+    <label for="sex">Sex *</label><select id="sex" name="Sex" required><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select>
+    <label for="phone">Mobile number *</label><input type="tel" id="phone" name="Mobile number" required autocomplete="tel-national">
+    <label for="village">Village / town and district *</label><input id="village" name="Village / town and district" required autocomplete="address-level2">
+    <label for="dept">Department *</label>
+    <select id="dept" name="Department" required><option value="">Select department</option><option>General Medicine</option><option>Paediatrics</option><option>Obstetrics &amp; Gynaecology</option><option>Orthopaedics</option><option>ENT</option><option>Ophthalmology (Eye)</option></select>
+    <label for="visitDate">Preferred visit date *</label><input type="date" id="visitDate" name="Preferred visit date" required>
+    <label for="complaint">Chief complaint</label><textarea id="complaint" name="Chief complaint" placeholder="e.g. fever since 3 days"></textarea>
+    <fieldset><legend>Do you have health insurance? *</legend>
+      <label class="opt"><input type="radio" name="Health insurance" value="Yes" required> Yes</label>
+      <label class="opt"><input type="radio" name="Health insurance" value="No"> No</label></fieldset>
+    <label class="opt"><input type="checkbox" id="consent" name="Consent" value="Given" required> I consent to the hospital storing my health record. *</label>
+    <button class="btn" type="submit">Register</button>
+  </form>
+</main>
+<script src="/app/app.js"></script>
+</body>
+</html>

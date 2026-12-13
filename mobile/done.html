@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#034F46">
+<title>Your filled form · FormSaathi</title>
+<link rel="manifest" href="/app/manifest.json">
+<link rel="icon" href="/app/icon.svg">
+<link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+<header><a href="/app/" aria-label="Back">‹</a><h1>Your filled form</h1></header>
+<main>
+  <h2 id="title" style="font-size:18px"></h2>
+  <dl id="out"></dl>
+  <button class="btn" onclick="print()">Print or save as PDF</button>
+  <a class="btn" href="/app/" style="text-align:center;text-decoration:none;background:#5C5C5C">Fill another form</a>
+</main>
+<style>@media print { header, .btn { display: none !important; } dl { box-shadow: none; } }</style>
+<script>
+  const q = JSON.parse(sessionStorage.getItem("formsaathi.filled") || "[]");
+  document.getElementById("title").textContent = (q.find(([k]) => k === "form") || [, "Form"])[1];
+  const out = document.getElementById("out");
+  for (const [k, v] of q) {
+    if (k === "form" || !v) continue;
+    const dt = document.createElement("dt"); dt.textContent = k;
+    const dd = document.createElement("dd"); dd.textContent = v;
+    out.append(dt, dd);
+  }
+  if (!q.length) out.textContent = "Nothing filled yet.";
+</script>
+<script src="/app/app.js"></script>
+</body>
+</html>

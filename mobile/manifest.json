@@ -1,0 +1,13 @@
+{
+  "name": "FormSaathi — forms by voice",
+  "short_name": "FormSaathi",
+  "description": "Fill forms by speaking, in your own language.",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "background_color": "#F7F5EF",
+  "theme_color": "#034F46",
+  "icons": [
+    { "src": "/app/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

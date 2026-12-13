@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#034F46">
+<title>Open a bank account · FormSaathi</title>
+<link rel="manifest" href="/app/manifest.json">
+<link rel="icon" href="/app/icon.svg">
+<link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+<header><a href="/app/" aria-label="Back">‹</a><h1>Open a bank account</h1></header>
+<main>
+  <p class="hint">Tap the orange mic and answer out loud. बोलकर जवाब दें।</p>
+  <form novalidate>
+    <input type="hidden" name="form" value="Bank account application · Gramin Sahayak Bank">
+    <label for="fullName">Full name *</label><input id="fullName" name="Full name" required autocomplete="name">
+    <label for="fatherName">Father's / husband's name *</label><input id="fatherName" name="Father's / husband's name" required autocomplete="off">
+    <label for="dob">Date of birth *</label><input type="date" id="dob" name="Date of birth" required autocomplete="bday">
+    <fieldset><legend>Gender *</legend>
+      <label class="opt"><input type="radio" name="Gender" value="Male" required> Male</label>
+      <label class="opt"><input type="radio" name="Gender" value="Female"> Female</label>
+      <label class="opt"><input type="radio" name="Gender" value="Transgender"> Transgender</label></fieldset>
+    <label for="mobile">Mobile number *</label><input type="tel" id="mobile" name="Mobile number" required autocomplete="tel-national">
+    <label for="address">Address *</label><textarea id="address" name="Address" required autocomplete="street-address"></textarea>
+    <label for="pincode">PIN code *</label><input id="pincode" name="PIN code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required autocomplete="postal-code">
+    <label for="occupation">Occupation *</label>
+    <select id="occupation" name="Occupation" required><option value="">-- Select --</option><option>Farmer / Agriculture</option><option>Salaried (private / govt job)</option><option>Self-employed / Business</option><option>Daily wage worker</option><option>Student</option><option>Homemaker</option><option>Retired / Pensioner</option></select>
+    <fieldset><legend>Type of account *</legend>
+      <label class="opt"><input type="radio" name="Type of account" value="Basic Savings (zero balance)" required> Basic Savings (BSBDA – zero balance)</label>
+      <label class="opt"><input type="radio" name="Type of account" value="Regular Savings"> Regular Savings</label></fieldset>
+    <label for="nominee">Nominee name</label><input id="nominee" name="Nominee name">
+    <label class="opt"><input type="checkbox" id="declare" name="Declaration" value="Agreed" required> I declare that the information given is true. *</label>
+    <button class="btn" type="submit">Submit application</button>
+  </form>
+</main>
+<script src="/app/app.js"></script>
+</body>
+</html>

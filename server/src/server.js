@@ -155,6 +155,12 @@ async function apiHandler(req, res) {
     req.url = "/demo-loader.js";
     return serveStatic(req, res, path.join(here, "..", "public"));
   }
+  // the smartphone app (installable web app): same voice assistant, loaded from /ext/
+  if (pathname === "/app") return send(res, 301, "", "text/plain", { Location: "/app/" });
+  if (pathname.startsWith("/app/")) {
+    req.url = req.url.replace(/^\/app/, "");
+    return serveStatic(req, res, path.join(ROOT, "mobile"));
+  }
   if (pathname.startsWith("/ext/")) {
     req.url = req.url.replace(/^\/ext/, "");
     return serveStatic(req, res, path.join(ROOT, "extension"));
