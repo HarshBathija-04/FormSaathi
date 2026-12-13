@@ -8,7 +8,8 @@ if (KIOSK) {
   // someone walked away: after 2 idle minutes, wipe their answers and go back to the start screen
   let idle;
   const reset = () => { clearTimeout(idle); idle = setTimeout(() => { sessionStorage.removeItem("formsaathi.filled"); location.href = "/app/kiosk"; }, 120000); };
-  ["pointerdown", "keydown"].forEach((e) => addEventListener(e, reset, true));
+  // "input" too: voice answers fill fields with no touch or key, and must not count as idle
+  ["pointerdown", "keydown", "input"].forEach((e) => addEventListener(e, reset, true));
   if (!/\/kiosk$/.test(location.pathname)) reset();
 }
 

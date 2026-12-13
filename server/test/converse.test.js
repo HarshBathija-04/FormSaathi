@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-delete process.env.GROQ_API_KEY; delete process.env.ANTHROPIC_API_KEY; delete process.env.ANTHROPIC_AUTH_TOKEN;
+delete process.env.GROQ_API_KEY;
 const { converse, sanitize, buildPrompt, systemFor } = await import("../src/converse.js");
 
 test("converse: Hinglish politeness examples only reach Hindi and Hinglish prompts", () => {

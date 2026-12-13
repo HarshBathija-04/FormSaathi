@@ -5,39 +5,19 @@
 // and the output is schema-checked and sanitized before it goes back to the extension.
 
 import crypto from "node:crypto";
+import { groq, clean } from "./groq.js";
 
-// Provider: Groq when GROQ_API_KEY is set (preferred), otherwise Claude when ANTHROPIC_API_KEY is set,
-// otherwise the built-in reader.
-const MODEL = process.env.FORMSAATHI_MODEL || "claude-opus-5-5";
-const EFFORT = process.env.FORMSAATHI_EFFORT || "low"; // low = fastest replies for a live voice UI
+// Groq when GROQ_API_KEY is set, otherwise the built-in reader.
 const GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b"; // production, multilingual, strict JSON schema
-const GROQ_BASE_URL = (process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/$/, "");
 const GROQ_TIMEOUT_MS = 25000;
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const cache = new Map(); // website-derived summaries only (never user data)
 
-let clientPromise = null;
-function provider() {
-  if (process.env.GROQ_API_KEY) return "groq";
-  if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) return "anthropic";
-  return null;
-}
 export function llmConfigured() {
-  return Boolean(provider());
+  return Boolean(process.env.GROQ_API_KEY);
 }
 export function modelName() {
-  const p = provider();
-  return p === "groq" ? `groq:${GROQ_MODEL}` : p === "anthropic" ? MODEL : null;
-}
-
-async function getClient() {
-  if (!clientPromise) {
-    clientPromise = (async () => {
-      const { default: Anthropic } = await import("@anthropic-ai/sdk");
-      return new Anthropic();
-    })();
-  }
-  return clientPromise;
+  return llmConfigured() ? `groq:${GROQ_MODEL}` : null;
 }
 
 export const LANG_NAMES = {
@@ -47,14 +27,6 @@ export const LANG_NAMES = {
   ta: "simple Tamil", bn: "simple Bengali", mr: "simple Marathi",
   te: "simple Telugu", kn: "simple Kannada", gu: "simple Gujarati",
 };
-
-// ---------- sanitizing helpers ----------
-const clean = (s, max = 300) =>
-  String(s ?? "")
-    .replace(/[\u0000-\u001f\u007f<>]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, max);
 
 function sanitizeRequest(body) {
   const fields = Array.isArray(body.fields) ? body.fields.slice(0, 60) : [];
@@ -169,7 +141,7 @@ Task: Work out what this website does and what this form is for. For every field
 Also give purpose: one line in ${LANG_NAMES[req.lang]} saying what the form is for, or "" if you truly cannot tell.`;
 }
 
-// ---- Groq (OpenAI-compatible chat completions, strict JSON schema output) ----
+// ---- Groq (strict JSON schema output) ----
 const FIELD_KEYS = ["id", "question", "explain", "why", "where_to_find", "example"];
 const GROQ_SCHEMA = {
   type: "object",
@@ -202,28 +174,14 @@ function trimForGroq(req) {
   return { ...req, formText, pages: req.pages.map((p) => ({ ...p, text: p.text.slice(0, each) })) };
 }
 
-async function groqCall(model, prompt) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), GROQ_TIMEOUT_MS);
-  try {
-    const res = await fetch(`${GROQ_BASE_URL}/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: "system", content: SYSTEM }, { role: "user", content: prompt }],
-        response_format: { type: "json_schema", json_schema: { name: "form_summary", strict: true, schema: GROQ_SCHEMA } },
-        temperature: 0.2,
-        max_completion_tokens: 4000,
-        ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: process.env.GROQ_REASONING_EFFORT || "low" } : {}),
-      }),
-      signal: ctrl.signal,
-    });
-    return { res, data: await res.json().catch(() => null) };
-  } finally {
-    clearTimeout(timer);
-  }
-}
+const groqCall = (model, prompt) => groq({
+  model,
+  messages: [{ role: "system", content: SYSTEM }, { role: "user", content: prompt }],
+  response_format: { type: "json_schema", json_schema: { name: "form_summary", strict: true, schema: GROQ_SCHEMA } },
+  temperature: 0.2,
+  max_completion_tokens: 4000,
+  ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: process.env.GROQ_REASONING_EFFORT || "low" } : {}),
+}, GROQ_TIMEOUT_MS);
 
 async function groqOutput(req) {
   const prompt = buildPrompt(trimForGroq(req));
@@ -248,27 +206,8 @@ async function groqOutput(req) {
   return out;
 }
 
-// ---- Claude ----
-// Same JSON schema as Groq: structured output guarantees the shape, so no schema library is needed.
-async function claudeOutput(req) {
-  const client = await getClient();
-  const response = await client.messages.create({
-    model: MODEL,
-    max_tokens: 8000,
-    system: SYSTEM,
-    output_config: { effort: EFFORT, format: { type: "json_schema", schema: GROQ_SCHEMA } },
-    messages: [{ role: "user", content: buildPrompt(req) }],
-  });
-  const text = response.content.find((b) => b.type === "text")?.text;
-  let out;
-  try { out = JSON.parse(text); } catch { throw new Error(`summarizer returned no usable output (${response.stop_reason})`); }
-  if (!out || typeof out.purpose !== "string" || !Array.isArray(out.fields)) throw new Error("summarizer output did not match the schema");
-  return out;
-}
-
 async function llmSummary(req) {
-  const p = provider();
-  const out = p === "groq" ? await groqOutput(req) : await claudeOutput(req);
+  const out = await groqOutput(req);
   const known = new Set(req.fields.map((f) => f.id));
   const base = heuristicSummary(req); // keeps context-file text when the model leaves gaps
   for (const f of out.fields) {

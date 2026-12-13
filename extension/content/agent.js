@@ -20,7 +20,7 @@
   // "...bank's terms (KYC declaration)." → "...bank's terms" (no stray " ." left behind; a trailing stop is added by the sentence)
   const short = (s) => String(s || "").replace(/\(.*?\)/g, "").replace(/\s+/g, " ").replace(/\s+([.,:;!?])/g, "$1").trim().replace(/[.:;,]+$/, "");
   const labelOf = (f) => short(friendlyLabel(f.label, st.lang));
-  const maskSecrets = (s) => String(s || "").replace(/\d[\d\s-]{10,}\d/g, (m) => (m.replace(/\D/g, "").length >= 11 ? "••••••••" : m));
+  const maskSecrets = (s) => String(s || "").replace(/\d[\d\s-]{9,}\d/g, (m) => (m.replace(/\D/g, "").length >= 11 ? "••••••••" : m));
 
   // ---------- field knowledge (site file + summarizer) ----------
   function ctxField(f) {

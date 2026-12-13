@@ -22,7 +22,7 @@ docker compose up --build
 | http://localhost:8081/apply | **Demo site 1:** Gramin Sahayak Bank savings-account (KYC) form. **Has** `/.well-known/formsaathi.json` |
 | http://localhost:8082/register | **Demo site 2:** Sehat District Hospital OPD registration. **No** context file, plus a hidden prompt-injection test |
 
-**No secret key is needed.** Without a key, FormSaathi uses its built-in form reader: form labels, help text, the site context file and FAQ answers from the site. To turn on the AI summarizer, set a Groq key before starting (or `ANTHROPIC_API_KEY` to use Claude instead):
+**No secret key is needed.** Without a key, FormSaathi uses its built-in form reader: form labels, help text, the site context file and FAQ answers from the site. To turn on the AI summarizer, set a Groq key (`GROQ_API_KEY`) before starting:
 
 ```bash
 GROQ_API_KEY=gsk_... docker compose up --build
@@ -30,9 +30,9 @@ GROQ_API_KEY=gsk_... docker compose up --build
 
 Locally you can also put `GROQ_API_KEY=...` (and `SCRAPINGDOG_API_KEY=...`) in a `.env` file in the repository root; it is gitignored.
 
-Without Docker: `cd server && npm install && npm start` (Node 20+).
+Without Docker: `cd server && npm install && npm start` (Node 22.13+).
 
-After changing `extension/`, commit it and run `cd server && npm run zip-extension` to rebuild the download ZIP (it packs the last commit). Commit the rebuilt ZIP to publish it with the website.
+The extension download ZIP is built from `extension/` when the Docker image is built, so the website always serves the current extension. Without Docker, the download link works only after a local build: commit your `extension/` changes and run `cd server && npm run zip-extension` (it packs the last commit). The ZIP is gitignored; do not commit it.
 
 ### Install the extension (about 2 minutes, desktop Chrome)
 1. [Download the extension ZIP](https://formsaathi-api.onrender.com/FormSaathi-extension.zip) (only the extension, ~100 KB) and unzip it. If you cloned the repo, use the [`extension/`](extension) folder instead.
@@ -96,10 +96,10 @@ extension/                      Chrome MV3 extension (plain JS, no build step)
     ui.js                       docked chat drawer + floating mic (Shadow DOM)
     agent.js                    conversation state machine
     main.js                     auto-detect forms, mount UI
-server/                         Node 20+, no framework
+server/                         Node 22.13+, no framework
   src/server.js                 :8080 main screen + API, :8081 / :8082 demo sites
   public/demo-loader.js         "try without installing" loader for demo pages (served at /ext/demo-loader.js)
-  src/summarizer.js             Claude summarizer (optional) + built-in heuristic reader
+  src/summarizer.js             Groq summarizer (optional) + built-in heuristic reader
   src/converse.js               AI that understands loose talk, questions and corrections (one safe action per turn)
   test/parser.test.js           unit tests for the parser (npm test)
 demo-sites/
@@ -107,7 +107,7 @@ demo-sites/
   sehat-hospital/               without a context file
 ```
 
-**Why this stack (fast responses):** speech runs in the browser, and answer parsing is local with no network round trip per answer. The only server call is one summarization per form, made in parallel with the greeting and cached for 30 minutes per site. The summarizer uses Claude (`claude-opus-5-5` at `effort: low` by default; set `FORMSAATHI_MODEL` / `FORMSAATHI_EFFORT` to change it). If it is slow or down, the conversation starts anyway after 9 s using the built-in reader.
+**Why this stack (fast responses):** speech runs in the browser, and answer parsing is local with no network round trip per answer. The only server call is one summarization per form, made in parallel with the greeting and cached for 30 minutes per site. The summarizer uses Groq (`openai/gpt-oss-120b` by default; set `GROQ_MODEL` to change it) when `GROQ_API_KEY` is set. If it is slow or down, the conversation starts anyway after 9 s using the built-in reader.
 
 ### API
 - `GET /api/health` → `{ ok, llm, model, message }`

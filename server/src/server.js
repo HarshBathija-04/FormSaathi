@@ -2,7 +2,7 @@
 //   :8080  landing page + summarizer API + extension files (for "try without installing" demo mode)
 //   :8081  Demo site 1 — Gramin Bank (HAS /.well-known/formsaathi.json)
 //   :8082  Demo site 2 — Sehat Hospital (NO context file; understood from its own pages)
-// Starts without any API key. With GROQ_API_KEY (or ANTHROPIC_API_KEY) set, field explanations come from an AI model.
+// Starts without any API key. With GROQ_API_KEY set, field explanations come from an AI model (Groq).
 
 import http from "node:http";
 import crypto from "node:crypto";
@@ -97,6 +97,13 @@ const hits = new Map();
 const CONVERSE_PER_MIN = Number(process.env.CONVERSE_PER_MIN || 90);
 const talkHits = new Map();
 setInterval(() => { hits.clear(); talkHits.clear(); }, 60_000).unref();
+// shortcut: per-socket-IP fixed window; behind a proxy every user shares one IP (raise SUMMARIZE_PER_MIN there)
+const limited = (map, max, req) => {
+  const ip = req.socket.remoteAddress || "";
+  const n = (map.get(ip) || 0) + 1;
+  map.set(ip, n);
+  return n > max;
+};
 
 async function apiHandler(req, res) {
   const { pathname } = new URL(req.url, "http://x");
@@ -114,10 +121,7 @@ async function apiHandler(req, res) {
 
   // What the person said, when the extension can't tell what they meant. Not stored or logged.
   if (pathname === "/api/converse" && req.method === "POST") {
-    const ip = req.socket.remoteAddress || "";
-    const n = (talkHits.get(ip) || 0) + 1;
-    talkHits.set(ip, n);
-    if (n > CONVERSE_PER_MIN) return send(res, 429, JSON.stringify({ error: "Too many requests, try again in a minute" }), MIME[".json"], CORS);
+    if (limited(talkHits, CONVERSE_PER_MIN, req)) return send(res, 429, JSON.stringify({ error: "Too many requests, try again in a minute" }), MIME[".json"], CORS);
     try {
       const out = await converse(await readJson(req));
       return send(res, 200, JSON.stringify(out), MIME[".json"], CORS);
@@ -130,10 +134,7 @@ async function apiHandler(req, res) {
   // A photo of a paper form → its questions (kiosk and app "scan a paper form"). The photo is not kept.
   // "Explain this document" works the same way: photo in, plain-language explanation out, nothing kept.
   if (["/api/digitize", "/api/explain"].includes(pathname) && req.method === "POST") {
-    const ip = req.socket.remoteAddress || "";
-    const n = (hits.get(ip) || 0) + 1;
-    hits.set(ip, n);
-    if (n > SUMMARIZE_PER_MIN) return send(res, 429, JSON.stringify({ error: "Too many requests, try again in a minute" }), MIME[".json"], CORS);
+    if (limited(hits, SUMMARIZE_PER_MIN, req)) return send(res, 429, JSON.stringify({ error: "Too many requests, try again in a minute" }), MIME[".json"], CORS);
     try {
       const body = await readJson(req, 6_000_000);
       const run = pathname === "/api/explain" ? explainDoc : digitize;
@@ -179,10 +180,11 @@ async function apiHandler(req, res) {
         if (!site?.pages?.length) return send(res, 200, JSON.stringify({ error: scraperConfigured() ? "unreadable" : "no-scraper" }), MIME[".json"], CORS);
         const meta = await metaFromSite(t, site.pages);
         if (meta.error) return send(res, 200, JSON.stringify(meta), MIME[".json"], CORS);
-        // only what the website actually said: never blank out details a company already entered
+        // only what the website actually said: never blank out details a company already entered;
+        // AI-written text loses the "verified" badge until the company checks it again
         const found = Object.fromEntries(Object.entries(meta).filter(([, v]) => (Array.isArray(v) ? v.length : v)));
         if (!Object.keys(found).length) return send(res, 200, JSON.stringify({ error: "nothing-found" }), MIME[".json"], CORS);
-        return send(res, 200, JSON.stringify(updateMeta(tm[1], { ...found, website: String(body.url || "") }, "website")), MIME[".json"], CORS);
+        return send(res, 200, JSON.stringify(updateMeta(tm[1], { ...found, website: String(body.url || ""), verified: false }, "website")), MIME[".json"], CORS);
       }
     } catch (err) {
       return send(res, 400, JSON.stringify({ error: String(err.message || err) }), MIME[".json"], CORS);
@@ -191,11 +193,7 @@ async function apiHandler(req, res) {
   if (pathname === "/api/public-key") return send(res, 200, publicKeyPem, "text/plain; charset=utf-8", CORS);
 
   if (pathname === "/api/summarize" && req.method === "POST") {
-    // shortcut: per-socket-IP fixed window; behind a proxy every user shares one IP (raise SUMMARIZE_PER_MIN there)
-    const ip = req.socket.remoteAddress || "";
-    const n = (hits.get(ip) || 0) + 1;
-    hits.set(ip, n);
-    if (n > SUMMARIZE_PER_MIN) return send(res, 429, JSON.stringify({ error: "Too many requests, try again in a minute" }), MIME[".json"], CORS);
+    if (limited(hits, SUMMARIZE_PER_MIN, req)) return send(res, 429, JSON.stringify({ error: "Too many requests, try again in a minute" }), MIME[".json"], CORS);
     try {
       const body = await readJson(req);
       const started = Date.now();

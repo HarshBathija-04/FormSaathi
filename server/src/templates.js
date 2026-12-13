@@ -6,6 +6,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { clean } from "./groq.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // shortcut: a file on the server's disk; Render's free disk is wiped on redeploy, so use a mounted disk
@@ -29,7 +30,6 @@ db.exec(`CREATE TABLE IF NOT EXISTS templates (
   updated_at TEXT NOT NULL
 )`);
 
-const clean = (s, n) => String(s ?? "").replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 const list = (a, n, m) => (Array.isArray(a) ? a : []).map((x) => clean(x, m)).filter(Boolean).slice(0, n);
 const row = (r) => r && { ...r, fields: JSON.parse(r.fields), documents: JSON.parse(r.documents), verified: Boolean(r.verified) };
 

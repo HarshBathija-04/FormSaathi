@@ -19,7 +19,7 @@
     <div>Fingerprint (SHA-256): <code id="sigHash"></code></div>
     <div>Signed on: <span id="sigTime"></span> · Key: <code id="sigKey"></code></div>
     <div>Signature: <code id="sigVal"></code></div>
-    <p class="foot" style="margin:8px 0 0">If any answer above is changed, the fingerprint changes and this signature no longer matches.</p>
+    <p class="foot" style="margin:8px 0 0">This signature proves these exact answers existed at the time shown. The office compares it with the copy it received: if any answer differs, the fingerprint will not match.</p>
     <div class="sigbtns"><button class="btn alt" id="check">Check signature</button><button class="btn alt" id="tamper">Try changing an answer</button></div>
     <p id="verdict" style="font-weight:700;margin:10px 0 0" aria-live="polite"></p>
   </section>
@@ -62,7 +62,8 @@
   $("check").onclick = async () => {
     const hash = await fingerprint();
     const r = await fetch("/api/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hash, t: signed.t, sig: signed.sig }) }).then((x) => x.json()).catch(() => ({}));
-    $("verdict").textContent = r.valid ? "✅ Genuine: the answers match the signature." : "❌ Not genuine: this form was changed after it was signed.";
+    if (r.valid === undefined) { $("verdict").textContent = "Couldn't check right now. Check the internet and try again."; $("verdict").style.color = ""; return; }
+    $("verdict").textContent = r.valid ? "✅ Matches: these are the exact answers that were signed." : "❌ Doesn't match: these answers are not the ones that were signed.";
     $("verdict").style.color = r.valid ? "#034F46" : "#B42318";
   };
   $("tamper").onclick = () => {

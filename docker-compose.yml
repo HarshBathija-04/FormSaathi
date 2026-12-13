@@ -10,12 +10,9 @@ services:
     environment:
       # Optional. Without a key the app still starts and the voice flow works
       # (it uses the built-in form reader and shows "API key not set").
-      # Groq is used for field explanations when GROQ_API_KEY is set; Claude otherwise.
+      # Groq is used for field explanations when GROQ_API_KEY is set.
       - GROQ_API_KEY=${GROQ_API_KEY:-}
       - GROQ_MODEL=${GROQ_MODEL:-openai/gpt-oss-120b}
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
-      - FORMSAATHI_MODEL=${FORMSAATHI_MODEL:-claude-opus-5-5}
-      - FORMSAATHI_EFFORT=${FORMSAATHI_EFFORT:-low}
       # Optional. With a Scrapingdog key the server reads public form websites
       # (context file, homepage, sitemap, help pages) instead of the user's browser.
       - SCRAPINGDOG_API_KEY=${SCRAPINGDOG_API_KEY:-}

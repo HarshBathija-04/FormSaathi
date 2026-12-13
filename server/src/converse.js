@@ -11,11 +11,10 @@
 // and nothing is submitted without the person's own "yes" on the review screen.
 
 import { LANG_NAMES } from "./summarizer.js";
+import { groq, clean } from "./groq.js";
 
 const GROQ_MODEL = process.env.GROQ_CHAT_MODEL || process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 const GROQ_FALLBACK = process.env.GROQ_FALLBACK_MODEL || "openai/gpt-oss-20b";
-const GROQ_BASE_URL = (process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/$/, "");
-const CLAUDE_MODEL = process.env.FORMSAATHI_CHAT_MODEL || "claude-haiku-5-5";
 const TIMEOUT_MS = 8000;
 
 export const ACTIONS = ["answer", "question", "chat", "skip", "back", "repeat", "stop", "go_to", "yes", "no", "submit", "unclear"];
@@ -31,8 +30,6 @@ const SCHEMA = {
     reply: { type: "string" },
   },
 };
-
-const clean = (s, max = 300) => String(s ?? "").replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 
 function sanitize(body) {
   const f = body.field && typeof body.field === "object" ? body.field : null;
@@ -102,22 +99,14 @@ function buildPrompt(r) {
   ].filter(Boolean).join("\n\n");
 }
 
-async function groqCall(model, system, prompt) {
-  const res = await fetch(`${GROQ_BASE_URL}/chat/completions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
-      response_format: { type: "json_schema", json_schema: { name: "formsaathi_turn", strict: true, schema: SCHEMA } },
-      temperature: 0.2,
-      max_completion_tokens: 1200,
-      ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}),
-    }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  return { res, data: await res.json().catch(() => null) };
-}
+const groqCall = (model, system, prompt) => groq({
+  model,
+  messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
+  response_format: { type: "json_schema", json_schema: { name: "formsaathi_turn", strict: true, schema: SCHEMA } },
+  temperature: 0.2,
+  max_completion_tokens: 1200,
+  ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}),
+}, TIMEOUT_MS);
 
 async function viaGroq(system, prompt) {
   let { res, data } = await groqCall(GROQ_MODEL, system, prompt);
@@ -126,27 +115,11 @@ async function viaGroq(system, prompt) {
   return JSON.parse(data?.choices?.[0]?.message?.content || "null");
 }
 
-let claude = null;
-async function viaClaude(system, prompt) {
-  if (!claude) claude = import("@anthropic-ai/sdk").then(({ default: Anthropic }) => new Anthropic());
-  const client = await claude;
-  const r = await client.messages.create({
-    model: CLAUDE_MODEL,
-    max_tokens: 600,
-    system,
-    output_config: { format: { type: "json_schema", schema: SCHEMA } },
-    messages: [{ role: "user", content: prompt }],
-  }, { timeout: TIMEOUT_MS });
-  return JSON.parse(r.content.find((b) => b.type === "text")?.text || "null");
-}
-
 export async function converse(body) {
   const r = sanitize(body || {});
   if (!r.said) return { action: "unclear", value: "", field_id: "", reply: "" };
-  const useGroq = Boolean(process.env.GROQ_API_KEY);
-  if (!useGroq && !process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) return { error: "no-llm" };
-  const system = systemFor(r.lang);
-  const out = await (useGroq ? viaGroq : viaClaude)(system, buildPrompt(r));
+  if (!process.env.GROQ_API_KEY) return { error: "no-llm" };
+  const out = await viaGroq(systemFor(r.lang), buildPrompt(r));
   // only actions from the list, only ids that are really on the form
   if (!out || !ACTIONS.includes(out.action)) return { action: "unclear", value: "", field_id: "", reply: "" };
   const ids = new Set([r.field?.id, ...r.fields.map((g) => g.id)].filter(Boolean));

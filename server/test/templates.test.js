@@ -13,6 +13,8 @@ test("templates: the same blank form scanned twice is one entry; metadata can be
   assert.ok(!("answers" in t) && !("value" in t.fields[0]));
   assert.equal(updateMeta(id, { purpose: "<b>Get</b> a ration card", verified: true }).purpose, "b Get /b a ration card");
   assert.equal(listTemplates()[0].verified, true);
+  // website-read (AI-written) text must not keep the company's "verified" badge
+  assert.equal(updateMeta(id, { purpose: "x", verified: false }, "website").verified, false);
   assert.equal(updateMeta("0000000000000000", {}), null);
 });
 
