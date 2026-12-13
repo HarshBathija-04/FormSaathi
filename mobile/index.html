@@ -10,18 +10,33 @@
 <link rel="apple-touch-icon" href="/app/icon-192.png">
 <link rel="stylesheet" href="/app/app.css">
 </head>
-<body>
-<header><img class="brand" src="/app/logo.png" alt="FormSaathi — With you through every form." width="166" height="40"></header>
+<body class="home">
+<header><img class="brand" src="/app/logo.png" alt="FormSaathi — With you through every form." width="166" height="40"><a class="pill" href="/app/kiosk">Kiosk mode</a></header>
 <main>
-  <h2>Fill any form by <em>speaking</em>.</h2>
-  <p class="lead">Pick a form. FormSaathi asks each question out loud in your language and fills in what you say. You can also type.<br>फ़ॉर्म चुनें, फिर बोलकर भरें।</p>
-  <a class="card" href="/app/verify"><div class="ic">🔏</div><div><b>Verify a signed form</b><span>जाँचें कि फ़ॉर्म बदला तो नहीं गया</span></div></a>
-  <a class="card" href="/app/explain"><div class="ic">📖</div><div><b>Explain a document</b><span>चिट्ठी या बिल समझें · read out in your language</span></div></a>
-  <a class="card" href="/app/bank"><div class="ic">🏦</div><div><b>Open a bank account</b><span>बैंक खाता खोलें · Gramin Sahayak Bank</span></div></a>
-  <a class="card" href="/app/hospital"><div class="ic">🏥</div><div><b>Hospital OPD registration</b><span>अस्पताल पंजीकरण · Sehat District Hospital</span></div></a>
-  <a class="card" href="/app/scan"><div class="ic">📷</div><div><b>Scan a paper form</b><span>कागज़ का फ़ॉर्म स्कैन करें · fill it by voice, then print</span></div></a>
-  <p class="foot">Your answers stay on this phone. Passwords, OTPs and ID numbers are never spoken or sent — you type those yourself. Sample forms are fictional: don't enter real data.</p>
+  <section class="hero">
+    <p class="eyebrow">Your voice form assistant</p>
+    <h2>Fill any form by <em>speaking</em>.</h2>
+    <p class="lead" style="margin:0">One question at a time, out loud, in your language. FormSaathi fills it in. फ़ॉर्म चुनें, फिर बोलकर भरें।</p>
+    <ul class="langs" aria-label="Languages"><li lang="hi">हिन्दी</li><li>English</li><li>Hinglish</li><li lang="mr">मराठी</li><li lang="bn">বাংলা</li><li lang="ta">தமிழ்</li><li lang="te">తెలుగు</li><li lang="kn">ಕನ್ನಡ</li><li lang="gu">ગુજરાતી</li></ul>
+  </section>
+  <a class="primary" href="/app/scan"><div class="ic">📷</div><div><b>Scan a paper form</b><span>Take a photo, answer by voice, print it signed · कागज़ का फ़ॉर्म स्कैन करें</span></div></a>
+  <p class="sect">Ready-made forms</p>
+  <div class="tiles">
+    <a class="card" href="/app/bank"><div class="ic">🏦</div><div><b>Open a bank account</b><span>बैंक खाता खोलें · Gramin Sahayak Bank</span></div></a>
+    <a class="card" href="/app/hospital"><div class="ic">🏥</div><div><b>Hospital registration</b><span>अस्पताल पंजीकरण · Sehat District Hospital</span></div></a>
+  </div>
+  <p class="sect">More help</p>
+  <div class="tiles">
+    <a class="card" href="/app/explain"><div class="ic">📖</div><div><b>Explain a document</b><span>Letter, bill or notice, read out in plain words · चिट्ठी या बिल समझें</span></div></a>
+    <a class="card" href="/app/verify"><div class="ic">🔏</div><div><b>Verify a signed form</b><span>Check nothing was changed · जाँचें कि फ़ॉर्म बदला तो नहीं गया</span></div></a>
+  </div>
+  <ul class="trust">
+    <li>Your answers stay on this phone, never on our server.</li>
+    <li>Passwords, OTPs and ID numbers are never spoken: you type those yourself.</li>
+    <li>Every filled form is digitally signed, so changes can be spotted.</li>
+  </ul>
   <button class="btn" id="install" hidden>Install on this phone</button>
+  <p class="foot" style="margin-top:18px">Sample forms are fictional: don't enter real data.</p>
 </main>
 <script>
   let ask;

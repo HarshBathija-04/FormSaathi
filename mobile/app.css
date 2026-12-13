@@ -52,3 +52,41 @@ dt { color: var(--muted); font-size: 14px; margin-top: 12px; } dd { margin: 2px 
 .kiosk input, .kiosk select, .kiosk textarea { min-height: 60px; }
 .kiosk .btn { font-size: 22px; min-height: 68px; }
 @media print { header, .btn, .hint:not(.keep) { display: none !important; } .hint.keep { border: 2px solid #000; font-weight: 700; } body { background: #fff; } dl, form { border: 0; } }
+
+/* ---------- home and kiosk: hero, tiles, trust row ---------- */
+.home header { justify-content: space-between; }
+.home header .pill { font-size: 13px; font-weight: 600; background: var(--lilac); border: 1px solid var(--ink); border-radius: 999px; padding: 6px 12px; text-decoration: none; color: var(--ink); }
+.hero { padding: 8px 0 4px; }
+.hero h2 { font-size: 40px; line-height: 1.02; margin: 10px 0 10px; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.langs { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 14px 0 22px; }
+.langs li { font-size: 14px; background: var(--paper); border: 1.6px solid var(--sand); border-radius: 999px; padding: 4px 12px; }
+.primary { display: flex; gap: 16px; align-items: center; background: var(--coral); border: 1px solid var(--ink); border-radius: 22px; padding: 20px; color: var(--ink); text-decoration: none; margin-bottom: 18px; min-height: 104px; }
+.primary .ic { width: 62px; height: 62px; border-radius: 50%; background: var(--paper); display: grid; place-items: center; font-size: 30px; flex: none; }
+.primary b { display: block; font: 500 26px/1.1 var(--serif); }
+.primary span { font-size: 15px; }
+.sect { font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 22px 0 10px; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tiles .card { flex-direction: column; align-items: flex-start; gap: 10px; margin: 0; min-height: 150px; padding: 16px; }
+.tiles .card .ic { width: 48px; height: 48px; font-size: 24px; }
+.tiles .card b { font-size: 20px; }
+.tiles .card span { font-size: 13.5px; line-height: 1.35; }
+.trust { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 10px; }
+.trust li { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; color: var(--muted); }
+.trust li::before { content: "✓"; flex: none; width: 22px; height: 22px; border-radius: 50%; background: #E9F4EF; color: var(--green); display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+@media (min-width: 720px) { .hero h2 { font-size: 52px; } .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* kiosk: one big screen, nothing to scroll for the main choices */
+.kiosk .hero h2 { font-size: 64px; }
+.kiosk .primary { min-height: 150px; padding: 28px; }
+.kiosk .primary .ic { width: 90px; height: 90px; font-size: 44px; }
+.kiosk .primary b { font-size: 38px; }
+.kiosk .primary span { font-size: 20px; }
+.kiosk .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.kiosk .tiles .card { min-height: 220px; padding: 24px; }
+.kiosk .tiles .card .ic { width: 72px; height: 72px; font-size: 36px; }
+.kiosk .tiles .card b { font-size: 28px; }
+.kiosk .tiles .card span { font-size: 18px; }
+.kiosk .langs li { font-size: 18px; padding: 6px 16px; }
+.kiosk .trust li { font-size: 18px; }
+@media (max-width: 719px) { .kiosk .tiles { grid-template-columns: 1fr; } .kiosk .hero h2 { font-size: 44px; } }
