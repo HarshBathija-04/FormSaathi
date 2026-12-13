@@ -75,6 +75,7 @@
       if (hash !== f.hash) return say("❌ Changed after signing: the answers in this file don’t match its fingerprint.", false);
       say("Checking the signature…");
       const r = await fetch("/api/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hash, t: f.t, sig: f.sig }) }).then((x) => x.json()).catch(() => ({}));
+      if (mine !== picks) return;
       if (r.valid === undefined) return say("Couldn’t reach FormSaathi to check the signature. Try again.");
       // the key id in the file is only a claim: show FormSaathi's own, and refuse a file naming another (v2 copies must name it)
       $("when").textContent = "Signed on " + new Date(f.t).toLocaleString() + " · key " + r.keyId;

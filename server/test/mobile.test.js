@@ -127,6 +127,13 @@ async function verdictFor(file) {
   return $("verdict").textContent;
 }
 
+test("mobile: 'Fill another form' clears the answers together with the partial and signature marks", async () => {
+  const session = { "formsaathi.filled": "x", "formsaathi.partial": "1", "formsaathi.sign": "required" };
+  const done = await runDone([["form", "Test form"], ["Full name", "Asha"]], session);
+  done.$("again").onclick({ preventDefault() {} });
+  assert.deepEqual(Object.keys(session), []);
+});
+
 test("mobile: the result page and verify page fingerprint v2 copies the same way", () => {
   const line = (f) => read(f).match(/^\s*(const payloadV2 = .+;)\s*$/m)?.[1];
   assert.ok(line("mobile/done.html"), "payloadV2 missing in done.html");
