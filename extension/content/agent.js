@@ -247,6 +247,8 @@
       if (st.fails >= 3) return switchLang("hi", true); // still unclear after asking again: start in Hindi (it can be changed any time)
       return prompt(`मैं भाषा समझ नहीं पाया। I didn't catch the language. Please say its name, or tap one: ${all}.`);
     }
+    const auto = st.mode !== "loading" && autoLang(text);
+    if (auto && auto !== st.lang) return switchLang(auto, false, true);
     remember("person", text);
     const f = cur();
     const asking = ["ask", "confirm"].includes(st.mode);
@@ -796,11 +798,40 @@
   }
 
   // An open question: people name whatever language they're comfortable in. All 9 are offered as buttons.
+  // ---------- automatic language ----------
+  // The phone's or browser's language is the first guess; then how the person actually talks decides.
+  function guessLang() {
+    const prefs = (navigator.languages || [navigator.language || ""]).map((l) => String(l).toLowerCase());
+    for (const p of prefs) { const code = p.split("-")[0]; if (LANGS[code] && code !== "en") return code; }
+    return /^en/.test(prefs[0] || "") && !/-in$/.test(prefs[0]) ? "en" : "hi";
+  }
+  const SCRIPTS = [["ta", /[\u0B80-\u0BFF]/g], ["bn", /[\u0980-\u09FF]/g], ["te", /[\u0C00-\u0C7F]/g], ["kn", /[\u0C80-\u0CFF]/g], ["gu", /[\u0A80-\u0AFF]/g], ["hi", /[\u0900-\u097F]/g]];
+  const ENGLISH = /(?<![\p{L}])(the|is|my|i|am|want|what|please|you|and|this|how|need|help|can|do|don'?t)(?![\p{L}])/giu;
+  const HINDI_ROMAN = /(?<![\p{L}])(hai|mera|meri|kya|nahi|nahin|mujhe|haan|kaise|aap|batao|karna|chahiye|hoon)(?![\p{L}])/giu;
+  // Only clear evidence switches: a different script, or a full English / romanised-Hindi sentence.
+  // Names and short answers never do, and it switches at most once on its own.
+  function autoLang(text) {
+    if (!st.autoLang) return null;
+    const letters = (text.match(/\p{L}/gu) || []).length;
+    if (letters < 4) return null;
+    for (const [code, re] of SCRIPTS) {
+      const n = (text.match(re) || []).length;
+      if (n / letters > 0.5) return code === "hi" && ["hi", "mr"].includes(st.lang) ? null : code;
+    }
+    const words = P.norm(text).split(" ").length;
+    if (words < 3) return null;
+    if (["hi", "hinglish"].includes(st.lang) && (text.match(ENGLISH) || []).length >= 2 && !(text.match(HINDI_ROMAN) || []).length) return "en";
+    if (st.lang === "en" && (text.match(HINDI_ROMAN) || []).length >= 2) return "hi";
+    return null;
+  }
+
   function langQuestion() {
     return "नमस्ते! आप किस भाषा में बात करना चाहेंगे? Namaste! Which language would you like to use? Just say its name.";
   }
 
-  async function switchLang(code, fromChooser = false) {
+  async function switchLang(code, fromChooser = false, auto = false) {
+    st.autoLang = false; // at most one automatic switch per visit
+    if (!auto) FS.store.setPref("langChosen", "1"); // picked by the person: never switched for them again
     st.lang = code;
     await FS.store.setPref("lang", code);
     ui.setLang(code);
@@ -900,9 +931,11 @@
     ui.note("");
     if (!skipLangCheck) {
       const saved = await FS.store.getPref("lang");
-      if (!saved) { st.mode = "askLang"; st.fails = 0; return prompt(langQuestion()); }
-      st.lang = saved;
-      ui.setLang(saved);
+      // first visit: no question, start in the browser's language and adjust from how they talk
+      if (!saved) await FS.store.setPref("lang", guessLang());
+      st.autoLang = !(await FS.store.getPref("langChosen")); // until they pick one themselves
+      st.lang = (await FS.store.getPref("lang")) || "hi";
+      ui.setLang(st.lang);
     }
     st.mode = "loading";
     const scan = S.scan(st.ctx.contextFile?.sensitiveFields || []);
@@ -914,7 +947,8 @@
     const name = formName();
     ui.setForm(name);
     ui.progress(0, 0);
-    const hello = name ? T("greetForm", { form: name }) : T("greetAny");
+    const hello = (name ? T("greetForm", { form: name }) : T("greetAny")) + (st.autoLang && !st.autoSaid ? " " + T("langAuto", { lang: LANGS[st.lang].name }) : "");
+    st.autoSaid = true;
     ui.say(hello, { listenAgain: false });
     ui.setState("thinking");
     const greet = voice.speak(hello, L().tts);
