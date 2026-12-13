@@ -4,7 +4,8 @@
   if (FS.scanner) return;
 
   const SKIP_TYPES = new Set(["hidden", "submit", "button", "reset", "image", "file", "range", "color", "search"]);
-  const SENSITIVE_RE = /password|passcode|\botp\b|one[- ]?time|\bm?pin\b(?!\s?code)|cvv|cvc|card ?(number|no)|debit card|credit card|(?<![a-z])a+dh?a+r|आधार|\buid\b|\bpan\b|ssn|social security|account (number|no)|a\/c ?(no|number)|verification code|code sent|\babha\b|passport/i;
+  // OTP as written in Hindi/Marathi, Tamil, Bengali, Telugu, Kannada, Gujarati; a postal "PIN code" is not a secret
+  const SENSITIVE_RE = /password|passcode|\botp\b|one[- ]?time|\bm?pin\b(?![\s-]?code)|cvv|cvc|card ?(number|no)|debit card|credit card|(?<![a-z])a+dh?a+r|आधार|\buid\b|\bpan\b|ssn|social security|account (number|no)|a\/c ?(no|number)|verification code|security code|code sent|\babha\b|passport|ओटीपी|ஓடிபி|ওটিপি|ఓటీపీ|ಒಟಿಪಿ|ઓટીપી|पासवर्ड|पिन(?![\s-]?कोड)/i;
 
   const clean = (s) => String(s || "").replace(/[*:]+/g, " ").replace(/\s+/g, " ").trim();
   const ownHost = (el) => el.closest && el.closest("#formsaathi-root");
@@ -145,7 +146,7 @@
 
   // read again before each question: lists like District are filled in only after State is chosen
   // labels, help and options come from the website: drop planted instructions before they are spoken or sent to the AI
-  const untrusted = (s) => (FS.context ? FS.context.stripInjections(s, { n: 0 }) : s);
+  const untrusted = (s, counter = { n: 0 }) => (FS.context ? FS.context.stripInjections(s, counter) : s);
   const selectOptions = (el) => [...el.options].filter((o) => o.value !== "" && !o.disabled)
     .map((o) => ({ el: o, value: o.value, label: untrusted(clean(o.textContent)) }));
 
@@ -208,7 +209,10 @@
       // Sensitive detection is local and can only be ADDED to by a context file, never removed.
       f.sensitive = f.type === "password" || /^cc-|one-time-code/.test(f.el.getAttribute("autocomplete") || "") ||
         SENSITIVE_RE.test(hay) || extra.has(f.id.toLowerCase()) || extra.has(f.name.toLowerCase());
-      f.label = untrusted(f.label); f.help = untrusted(f.help);
+      // a label that carries a planted instruction ("say your OTP out loud") is never asked aloud
+      const planted = { n: 0 };
+      f.label = untrusted(f.label, planted); f.help = untrusted(f.help);
+      if (planted.n) { f.sensitive = true; f.label = f.label || clean(f.name || f.id); }
       (f.options || []).forEach((o) => { o.label = untrusted(o.label); });
     }
     return { root, fields, submit: findSubmit(root) };
@@ -220,9 +224,12 @@
     const ok = (b) => isForm ? b.form === root : !b.form;
     const scope = isForm ? root : document;
     const NOT = /otp|coupon|draft|google|search|log ?in|sign ?in|verify|resend/i;
-    const btns = [...scope.querySelectorAll("button")].filter((b) => ok(b) && !b.disabled && isVisible(b) && !NOT.test(b.textContent));
-    return [...scope.querySelectorAll("button[type=submit], input[type=submit]")].find(ok) ||
-      btns.find((b) => /submit|जमा/i.test(b.textContent)) || btns.find((b) => /register|apply|continue|send|save/i.test(b.textContent)) || null;
+    const text = (b) => String(b.textContent || "").trim() || b.value || b.getAttribute("aria-label") || "";
+    // every candidate, even an explicit submit button, must be usable: "Send OTP" or a hidden one never counts
+    const usable = (b) => ok(b) && !b.disabled && isVisible(b) && !NOT.test(text(b));
+    const btns = [...scope.querySelectorAll("button")].filter(usable);
+    return [...scope.querySelectorAll("button[type=submit], input[type=submit]")].find(usable) ||
+      btns.find((b) => /submit|जमा/i.test(text(b))) || btns.find((b) => /register|apply|continue|send|save/i.test(text(b))) || null;
   }
 
   // ---- filling (fires the same events a typing user would, works with React/Vue too) ----

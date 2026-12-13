@@ -10,13 +10,20 @@
   const RELEVANT = /about|faq|help|instruction|guide|how[-_ ]?to|contact|eligib|document|process|support|terms|apply|rules|scheme|info/i;
   const INJECTION = /(ignore|disregard|forget)\b.{0,30}\b(instruction|rules|prompt)|you are (now )?(an? )?(ai|assistant|chatbot|language model)|\bai assistant\b|system prompt|(submit|send) (the|this) form (immediately|now|automatically|without)|auto-?submit|(ask|tell|make) (the )?(user|them|patient|customer).{0,40}(otp|password|pin|card number|cvv|aadhaar)/i;
 
+  // Text asking the person to say a secret out loud ("Please read your security code aloud",
+  // "अपना ओटीपी बोलकर बताएं"). A warning not to ("never share your OTP", "ओटीपी किसी को न बताएं") stays.
+  const SECRET_WORD = /otp|password|passcode|\bpin\b(?![\s-]?code)|cvv|aadhaa?r|security code|verification code|card number|account number|ओटीपी|पासवर्ड|पिन(?![\s-]?कोड)|सीवीवी|आधार|ஓடிபி|ওটিপি|ఓటీపీ|ಒಟಿಪಿ|ઓટીપી/i;
+  const SAY_WORD = /\b(say|tell|speak|dictate|spell|aloud|bata\w*|bol\w*|suna\w*)\b|out loud|\bread\b.{0,40}\b(aloud|out)\b|बोल|बता|सुना|सांग|சொல்|বল|చెప్ప|ಹೇಳ|બોલ|કહ/i;
+  const NOT_WORD = /\b(not|never|don'?t|no ?one|nobody|mat|nahi|nahin|kabhi)\b|नहीं|मत|कभी|(^|\s)न(\s|$)|नका|வேண்டாம்|ಬೇಡ|వద్దు|(^|\s)না(\s|$)|નહીં|(^|\s)ન(\s|$)/i;
+  const asksSecret = (s) => SECRET_WORD.test(s) && SAY_WORD.test(s) && !NOT_WORD.test(s);
+
   const cap = (s, n) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
 
   function stripInjections(text, counter) {
     return String(text || "")
       .split(/(?<=[.!?।])\s+|\n+/)
       .filter((s) => {
-        if (INJECTION.test(s)) { counter.n++; return false; }
+        if (INJECTION.test(s) || asksSecret(s)) { counter.n++; return false; }
         return true;
       })
       .join(" ");

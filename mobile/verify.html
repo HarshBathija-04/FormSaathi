@@ -20,6 +20,7 @@
   <section id="doc" hidden>
     <h2 id="title"></h2>
     <p class="foot" id="when"></p>
+    <p id="partial" class="hint keep" hidden>Partly filled: this signed copy is not the complete form.</p>
     <dl id="out"></dl>
     <figure id="sigFig" hidden style="margin:16px 0 0"><img id="sigImg" alt="Signature in the file" style="max-width:280px;height:auto;border-bottom:1px solid #1A1A1A"><figcaption class="foot">Signature of applicant</figcaption></figure>
   </section>
@@ -27,35 +28,52 @@
 <script>
   const $ = (id) => document.getElementById(id);
   if (sessionStorage.getItem("formsaathi.kiosk") === "1") $("back").href = "/app/kiosk";
-  const say = (t, ok) => { $("verdict").hidden = false; $("verdict").textContent = t; $("verdict").style.background = ok === true ? "#E9F4EF" : ok === false ? "#FFE3D9" : ""; };
-  // the same fingerprint the result page signs: title, each question and answer, then the drawn signature
+  const show = (t, ok) => { $("verdict").hidden = false; $("verdict").textContent = t; $("verdict").style.background = ok === true ? "#E9F4EF" : ok === false ? "#FFE3D9" : ""; };
+  const PNG = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
+  const str = (x) => typeof x === "string";
+  // every part the page reads or hashes has the shape the result page writes; anything else is refused
+  const valid = (f) => f?.formsaathi === "signed-form-v1" && str(f.title) && Array.isArray(f.answers) &&
+    f.answers.every((p) => Array.isArray(p) && p.length === 2 && p.every(str)) && /^[a-f0-9]{64}$/.test(f.hash) &&
+    str(f.t) && !isNaN(Date.parse(f.t)) && str(f.sig) && f.sig.length > 0 && (f.keyId == null || str(f.keyId)) &&
+    (f.signatureImage == null || (str(f.signatureImage) && PNG.test(f.signatureImage))) && (f.partial == null || typeof f.partial === "boolean");
+  // the same fingerprint the result page signs: title, each question and answer, the drawn signature, then "partly filled"
   async function fingerprint(f) {
     const drawn = f.signatureImage ? [["Signature image", f.signatureImage]] : [];
-    const bytes = new TextEncoder().encode(JSON.stringify([String(f.title).trim(), ...f.answers.map(([q, a]) => [String(q).trim(), String(a).trim()]), ...drawn]));
+    const bytes = new TextEncoder().encode(JSON.stringify([f.title.trim(), ...f.answers.map(([q, a]) => [q.trim(), a.trim()]), ...drawn, ...(f.partial ? [{ partial: true }] : [])]));
     return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
+  let picks = 0;
   $("file").onchange = async (e) => {
     const file = e.target.files[0];
     e.target.value = "";
+    // a new pick wipes the last verdict and document; answers to an older pick are ignored
+    const mine = ++picks, say = (t, ok) => { if (mine === picks) show(t, ok); };
+    $("verdict").hidden = true; $("verdict").textContent = "";
+    $("doc").hidden = true; $("out").replaceChildren(); $("partial").hidden = true; $("sigFig").hidden = true; $("sigImg").removeAttribute("src");
     if (!file) return;
-    $("doc").hidden = true;
     let f;
     try { f = JSON.parse(await file.text()); } catch { return say("This isn’t a FormSaathi signed copy.", false); }
-    if (f?.formsaathi !== "signed-form-v1" || !Array.isArray(f.answers) || !f.sig || !f.t) return say("This isn’t a FormSaathi signed copy.", false);
-    // show what the file says, as text only
-    $("title").textContent = f.title;
-    $("when").textContent = "Signed on " + new Date(f.t).toLocaleString() + " · key " + (f.keyId || "?");
-    $("out").replaceChildren(...f.answers.flatMap(([q, a]) => [Object.assign(document.createElement("dt"), { textContent: q }), Object.assign(document.createElement("dd"), { textContent: a })]));
-    const img = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(f.signatureImage || "");
-    $("sigFig").hidden = !img;
-    if (img) $("sigImg").src = f.signatureImage;
-    $("doc").hidden = false;
-    const hash = await fingerprint(f);
-    if (hash !== f.hash) return say("❌ Changed after signing: the answers in this file don’t match its fingerprint.", false);
-    say("Checking the signature…");
-    const r = await fetch("/api/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hash, t: f.t, sig: f.sig }) }).then((x) => x.json()).catch(() => ({}));
-    if (r.valid === undefined) return say("Couldn’t reach FormSaathi to check the signature. Try again.");
-    say(r.valid ? "✅ Genuine: signed by FormSaathi and not changed since." : "❌ Not genuine: the signature doesn’t match. It was changed, or signed with a different key.", r.valid);
+    if (mine !== picks) return;
+    if (!valid(f)) return say("This isn’t a FormSaathi signed copy.", false);
+    try {
+      // show what the file says, as text only
+      $("title").textContent = f.title;
+      $("when").textContent = "Signed on " + new Date(f.t).toLocaleString() + " · key " + (f.keyId || "?");
+      $("out").replaceChildren(...f.answers.flatMap(([q, a]) => [Object.assign(document.createElement("dt"), { textContent: q }), Object.assign(document.createElement("dd"), { textContent: a })]));
+      $("partial").hidden = f.partial !== true;
+      $("sigFig").hidden = !f.signatureImage;
+      if (f.signatureImage) $("sigImg").src = f.signatureImage;
+      $("doc").hidden = false;
+      const hash = await fingerprint(f);
+      if (mine !== picks) return;
+      if (hash !== f.hash) return say("❌ Changed after signing: the answers in this file don’t match its fingerprint.", false);
+      say("Checking the signature…");
+      const r = await fetch("/api/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hash, t: f.t, sig: f.sig }) }).then((x) => x.json()).catch(() => ({}));
+      if (r.valid === undefined) return say("Couldn’t reach FormSaathi to check the signature. Try again.");
+      // anyone can have any text signed, so the signature proves "unchanged since this time", never who wrote it or that it is true
+      const when = new Date(f.t).toLocaleString();
+      say(r.valid ? (f.partial ? `✅ Unchanged since ${when}, but PARTLY FILLED: not the complete form.` : `✅ Unchanged since ${when}: these are the exact answers FormSaathi signed then.`) + " The signature does not prove who filled it or that the answers are true." :"❌ Not genuine: the signature doesn’t match. It was changed, or signed with a different key.", r.valid);
+    } catch { say("Couldn’t check this file on this device. Try again.", false); }
   };
 </script>
 <script src="/app/app.js"></script>

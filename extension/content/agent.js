@@ -20,7 +20,8 @@
   // "...bank's terms (KYC declaration)." → "...bank's terms" (no stray " ." left behind; a trailing stop is added by the sentence)
   const short = (s) => String(s || "").replace(/\(.*?\)/g, "").replace(/\s+/g, " ").replace(/\s+([.,:;!?])/g, "$1").trim().replace(/[.:;,]+$/, "");
   const labelOf = (f) => short(friendlyLabel(f.label, st.lang));
-  const maskSecrets = (s) => String(s || "").replace(/\d[\d\s-]{9,}\d/g, (m) => (m.replace(/\D/g, "").length >= 11 ? "••••••••" : m));
+  // 11+ digit runs always; with a secret word ("OTP 456789", "account number 1234") any run of 4+ digits. Kept on one line: test/mask.test.js reads it.
+  const maskSecrets = (s) => { const k = /otp|o\.t\.p|ओटीपी|cvv|passw|पासवर्ड|aadhaa?r|आधार|account n|खाता|verification|security code|m-?pin|upi pin|atm pin|पिन(?![\s-]?कोड)/i.test(String(s || "")); return String(s || "").replace(k ? /\p{Nd}[\p{Nd}\s-]*\p{Nd}/gu : /\p{Nd}[\p{Nd}\s-]{9,}\p{Nd}/gu, (m) => { const n = m.replace(/\P{Nd}/gu, "").length; return n >= 11 || (k && n >= 4) ? "••••••••" : m; }); };
 
   // ---------- field knowledge (site file + summarizer) ----------
   function ctxField(f) {
@@ -228,13 +229,32 @@
   }
 
   const HELP = new Set(["explain", "where", "why", "fill", "need"]);
-  // Submitting can't be undone, so only a short, plain yes counts: "haan", "yes, submit it".
-  // "hmm", "not yet", "yes but wait", "I want to think" never submit.
-  const HEDGE = /\?|(?<![\p{L}])(hmm+|h+m+|but|wait|think|check|change|if|maybe|later|not|lekin|par|ruko|soch|sochna|badlo|शायद|लेकिन|रुको|सोच|बदलो)(?![\p{L}])/iu;
-  const clearYes = (text) => P.isYes(text) && !P.isNo(text) && !HEDGE.test(text) && P.norm(text).split(" ").length <= 6;
+  // Submitting can't be undone, so only a short, plain yes counts: "haan", "yes, submit it", "जी हाँ, जमा कर दो".
+  // Every word must be a yes-word or harmless filler: "is this right", "are you sure", "yes I am unsure",
+  // "hmm", "not yet", "yes but wait" never submit.
+  const CONSENT = new Set([...FS.i18n.V.yes.flatMap((p) => p.split(" ")), "please", "go", "ahead", "submit", "it", "the", "form", "now",
+    "kar", "karo", "kardo", "do", "dijiye", "kijiye", "jama", "कर", "करो", "दो", "दीजिए", "दीजिये", "कीजिए", "जमा", "फ़ॉर्म", "फॉर्म"]);
+  CONSENT.delete("hmm");
+  const clearYes = (text) => {
+    const w = P.norm(text).replace(/[.]/g, " ").split(" ").filter(Boolean);
+    return !/\?/.test(text) && P.isYes(text) && w.length <= 6 && w.every((x) => CONSENT.has(x));
+  };
+  // A secret said out loud ("my OTP is 456789", "account number 1234 5678") or an ID-like number:
+  // dropped before it is shown, kept, understood or sent anywhere. A postal "pin 110001" for the
+  // PIN code question and a +91 phone number for the phone question are ordinary answers.
+  function secretSaid(text, f) {
+    const t = P.norm(text);
+    const hasNumber = /\p{Nd}/u.test(t) || P.wordsToNumbers(t).replace(/\D/g, "").length >= 3;
+    if (hasNumber && S.SENSITIVE_RE.test(f?.kind === "pincode" ? t.replace(/\bpin\b|पिन/g, " ") : t)) return true;
+    return f?.kind !== "phone" && (t.match(/\p{Nd}[\p{Nd}\s-]{9,}\p{Nd}/gu) || []).some((m) => m.replace(/\P{Nd}/gu, "").length >= 11);
+  }
   // ---------- main dispatcher (speech or typed text) ----------
   function handle(text, alts = [], confidence = 1, shown = false) {
     if (st.mode === "sensitive") return undefined; // never read, show or keep anything during a sensitive field
+    if (secretSaid(text, ["ask", "confirm"].includes(st.mode) ? cur() : null)) {
+      ui.heard(""); // clear any half-heard words already on screen
+      return st.mode === "loading" ? undefined : prompt(T("notHereSpoken"), { kind: "lock" }); // during the greeting: just dropped
+    }
     if (!shown) ui.heard(maskSecrets(text)); // a reply kept from the greeting is already on screen
     if (st.mode === "askLang") {
       const pick = FS.i18n.pickLang(text);
@@ -248,7 +268,8 @@
       return prompt(`मैं भाषा समझ नहीं पाया। I didn't catch the language. Please say its name, or tap one: ${all}.`);
     }
     const auto = st.mode !== "loading" && autoLang(text);
-    if (auto && auto !== st.lang) return switchLang(auto, false, true);
+    // switch, then take what was said as the answer to the same question (auto-switch is off by then)
+    if (auto && auto !== st.lang) return switchLang(auto, false, true, () => handle(text, alts, confidence, true));
     remember("person", text);
     const f = cur();
     const asking = ["ask", "confirm"].includes(st.mode);
@@ -337,9 +358,7 @@
 
   // ---------- one field ----------
   function answer(f, text, alts, confidence) {
-    if (/\d[\d\s-]{9,}\d/.test(text) && text.replace(/\D/g, "").length >= 11 && f.kind !== "phone") {
-      return prompt(T("notHereSpoken"), { kind: "lock" }); // looks like an ID/card number: not handled by voice
-    }
+    // ID/card numbers and spoken secrets were already dropped by secretSaid() in handle()
     if (confidence > 0 && confidence < 0.35 && f.kind !== "choice") return fail();
     // a free-text box takes anything, so a question or "I'm not sure" would be written in as the answer
     if (f.kind === "text" && TALK.test(text)) return viaAI(f, text, () => accept(f, P.extract(f, text, alts)));
@@ -818,6 +837,9 @@
     if (!st.autoLang) return null;
     const letters = (text.match(/\p{L}/gu) || []).length;
     if (letters < 4) return null;
+    // "रमेश कुमार" for the name, "रामपुर" for the village: a short answer to a free-text question is just the value
+    const f = cur();
+    if (["ask", "confirm"].includes(st.mode) && f && ["name", "text", "username"].includes(f.kind) && P.norm(text).split(" ").length <= 3) return null;
     for (const [code, re] of SCRIPTS) {
       const n = (text.match(re) || []).length;
       if (n / letters > 0.5) return code === "hi" && ["hi", "mr"].includes(st.lang) ? null : code;
@@ -833,7 +855,8 @@
     return "नमस्ते! आप किस भाषा में बात करना चाहेंगे? Namaste! Which language would you like to use? Just say its name.";
   }
 
-  async function switchLang(code, fromChooser = false, auto = false) {
+  // `then`: after an automatic switch, the words that caused it are handled once as the answer
+  async function switchLang(code, fromChooser = false, auto = false, then = null) {
     st.autoLang = false; // at most one automatic switch per visit
     if (!auto) FS.store.setPref("langChosen", "1"); // picked by the person: never switched for them again
     st.lang = code;
@@ -845,7 +868,8 @@
       });
     }
     if (fromChooser) { st.mode = "loading"; return startSession(true); }
-    await prompt(T("langChanged"), { listen: false });
+    const ok = await prompt(T("langChanged"), { listen: false });
+    if (then) return ok ? then() : undefined; // interrupted: the newer input is being handled instead
     return repeat();
   }
 
@@ -1067,5 +1091,5 @@
   const origSetState = ui.setState;
   ui.setState = (s, msg) => { st._listening = s === "listening"; origSetState(s, msg); };
 
-  FS.agent = { handlers, state: st, handle, startSession };
+  FS.agent = { handlers, state: st, handle, startSession, clearYes, secretSaid, maskSecrets }; // the last three: for tests
 })();

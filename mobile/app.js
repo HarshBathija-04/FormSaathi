@@ -22,15 +22,25 @@ function startAssistant() {
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     if (!form.reportValidity()) return;
-    sessionStorage.setItem("formsaathi.filled", JSON.stringify([...new FormData(form)]));
+    sessionStorage.setItem("formsaathi.filled", JSON.stringify(entries()));
     sessionStorage.removeItem("formsaathi.partial");
     localStorage.removeItem(key); // a finished form needs no draft
     location.href = "/app/done";
   });
   window.FORMSAATHI_PROMPT = true; // show "Form detected — fill it by speaking?" instead of opening straight away
   // Secrets are never written to a draft or printed early: the person types those at the very end.
-  const secret = (el) => el.type === "password" || /otp|one-time|aadhaa?r|\bpin\b|cvv|card|password/i.test(`${el.name} ${el.id} ${el.autocomplete}`);
-  const entries = () => [...new FormData(form)].filter(([k]) => { const el = form.elements[k]; return !(el && el.type && secret(el)); });
+  // Copy of FS.scanner.SENSITIVE_RE (extension/content/scanner.js), which loads later or not at all
+  // offline; server/test/mobile.test.js keeps the two in step.
+  const SENSITIVE_RE = /password|passcode|\botp\b|one[- ]?time|\bm?pin\b(?![\s-]?code)|cvv|cvc|card ?(number|no)|debit card|credit card|(?<![a-z])a+dh?a+r|आधार|\buid\b|\bpan\b|ssn|social security|account (number|no)|a\/c ?(no|number)|verification code|security code|code sent|\babha\b|passport|ओटीपी|ஓடிபி|ওটিপি|ఓటీపీ|ಒಟಿಪಿ|ઓટીપી|पासवर्ड|पिन(?![\s-]?कोड)|ओटीपी|पासवर्ड/i;
+  const labelOf = (el) => [...(el.labels || [])].map((l) => l.textContent).join(" ") + " " + (el.closest("fieldset")?.querySelector("legend")?.textContent || "") + " " + (el.getAttribute("aria-label") || "") + " " + (el.placeholder || "");
+  const secret = (el) => el.type === "password" || /^cc-|one-time-code/.test(el.autocomplete || "") || SENSITIVE_RE.test(`${labelOf(el)} ${el.name} ${el.id} ${el.autocomplete || ""}`);
+  // what FormData would send, but decided control by control so a secret never rides on a shared name
+  const entries = () => [...form.elements].flatMap((el) => {
+    if (!el.name || el.disabled || el.tagName === "BUTTON" || /^(submit|button|reset|image|file)$/.test(el.type) || secret(el)) return [];
+    if ((el.type === "checkbox" || el.type === "radio") && !el.checked) return [];
+    if (el.type === "select-multiple") return [...el.selectedOptions].map((o) => [el.name, o.value]);
+    return [[el.name, el.value]];
+  });
   const extra = document.createElement("div");
   extra.style.cssText = "display:flex;gap:10px;flex-wrap:wrap";
   // "Print what's filled so far": no checks, a page marked as partly filled
@@ -49,18 +59,31 @@ function startAssistant() {
     save.style.flex = "1";
     save.onclick = () => { localStorage.setItem(key, JSON.stringify(entries())); save.textContent = "✓ Draft saved on this phone"; };
     extra.append(save);
-    const draft = (() => { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; } })();
+    let draft = (() => { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; } })();
+    if (!Array.isArray(draft)) draft = null;
+    else {
+      // drafts saved by older versions may hold a secret: drop it from this phone now
+      const clean = draft.filter((p) => Array.isArray(p) && ![...form.querySelectorAll(`[name="${CSS.escape(String(p[0]))}"]`)].some(secret));
+      if (clean.length !== draft.length) localStorage.setItem(key, JSON.stringify(clean));
+      draft = clean;
+    }
     if (draft?.length) {
       const bar = document.createElement("p");
       bar.className = "hint";
       bar.innerHTML = 'You have a saved draft of this form. <button type="button" class="btn alt" style="margin-top:8px">Continue my draft</button><button type="button" class="btn alt" style="margin-top:8px">Delete it</button>';
       const [use, del] = bar.querySelectorAll("button");
       use.onclick = () => {
-        for (const [k, v] of draft) {
-          const els = form.querySelectorAll(`[name="${CSS.escape(k)}"]`);
-          els.forEach((el) => {
-            if (el.type === "radio" || el.type === "checkbox") el.checked = el.value === v;
-            else if (el.type !== "hidden") el.value = v;
+        // all saved values of a name together: several ticked boxes of one name all come back
+        const saved = new Map();
+        for (const [k, v] of draft) saved.set(String(k), [...(saved.get(String(k)) || []), String(v)]);
+        for (const [k, vals] of saved) {
+          let i = 0; // repeated text fields of one name get their values back in order
+          form.querySelectorAll(`[name="${CSS.escape(k)}"]`).forEach((el) => {
+            if (secret(el) || el.type === "hidden") return;
+            if (el.type === "checkbox") el.checked = vals.includes(el.value);
+            else if (el.type === "radio") el.checked = el.value === vals[vals.length - 1];
+            else if (el.type === "select-multiple") [...el.options].forEach((o) => { o.selected = vals.includes(o.value); });
+            else if (i < vals.length) el.value = vals[i++];
             el.dispatchEvent(new Event("change", { bubbles: true }));
           });
         }

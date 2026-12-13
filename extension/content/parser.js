@@ -121,7 +121,13 @@
     return s;
   }
   const spellDigits = (s) => String(s).split("").join(" ");
-  const CORRECTED = /(^|[^\p{L}])(nahi|nahin|no|not|galat|sorry|matlab|नहीं|नही|गलत|ग़लत)(?![\p{L}])/iu;
+  // "98… nahi 98…": a correction word starts a new try; "mobile no 98…" / "no. 98…" means "number", not a correction
+  const CORRECTION = /(?<![\p{L}\p{M}])(?:nahi|nahin|not|galat|sorry|matlab|नहीं|नही|गलत|ग़लत|(?<!(?:mobile|phone|contact|whatsapp|pin|code|my|mera|meri|apna)\s+)no(?!\s*[.:#]))(?![\p{L}\p{M}])/iu;
+  // digits of the latest try that has any; never glue two tries together
+  function lastTry(text) {
+    const tries = String(text || "").split(CORRECTION).map(spokenDigits).filter(Boolean);
+    return { d: tries[tries.length - 1] || "", fixed: tries.length > 1 };
+  }
 
   // ---------- dates ----------
   const MONTHS = [
@@ -419,7 +425,8 @@
       .replace(W(Object.keys(DIGIT_WORDS).join("|")), (w) => ` ${DIGIT_WORDS[w]} `)
       .replace(/(?<![a-z0-9])(double|triple)\s+([a-z0-9])(?![a-z0-9])/g, (_, k, c) => c.repeat(k === "double" ? 2 : 3));
     // "ankit at gmail dot com, nahi, ankit2 at gmail dot com": the last address said is the answer
-    const said = s.split(/(?<![a-z0-9])(?:nahi|nahin|no|not|galat|sorry)(?![a-z0-9])/);
+    // only a word on its own between words is a correction; "ram dot no dot reply" keeps its "no"
+    const said = s.split(/(?<=^\s*|[a-z0-9]\s+)(?:nahi|nahin|no|not|galat|sorry)(?=\s+[a-z0-9]|\s*$)/);
     if (said.length > 1) s = said.reverse().find((x) => x.includes("@")) || s;
     // drop a lead-in before the address ("my email is", "mera email id hai", "it's")
     const at = s.indexOf("@");
@@ -514,11 +521,11 @@
   function extractOne(field, text) {
     const kind = field.kind;
     if (kind === "phone") {
-      let d = spokenDigits(text);
+      let { d, fixed } = lastTry(text);
       if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
       if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
-      // "nahi, 98…" corrections keep the latest 10 digits; without one, extra digits (an Aadhaar?) are an error
-      if (d.length > 10) { if (!CORRECTED.test(text)) return { ok: false, reason: "digits" }; d = d.slice(-10); }
+      // extra digits (an Aadhaar?) are an error; so is a half-said correction ("98… sorry 98"): ask again, never guess
+      if (d.length > 10 || (fixed && d.length !== 10)) return { ok: false, reason: "digits" };
       // say exactly what is wrong: too few digits, or a first digit Indian mobiles never use
       if (d.length && d.length < 10) return { ok: false, reason: "phoneShort", got: d, n: d.length, missing: 10 - d.length };
       if (d.length === 10 && !/^[6-9]/.test(d)) return { ok: false, reason: "phoneStart", got: d, first: d[0] };
@@ -526,8 +533,8 @@
       return { ok: true, value: d, display: d, speak: spellDigits(d), digits: true };
     }
     if (kind === "pincode") {
-      let d = spokenDigits(text);
-      if (d.length > 6) { if (!CORRECTED.test(text)) return { ok: false, reason: "digits" }; d = d.slice(-6); }
+      const { d, fixed } = lastTry(text);
+      if (d.length > 6 || (fixed && d.length !== 6)) return { ok: false, reason: "digits" };
       if (d.length && d.length < 6) return { ok: false, reason: "pinShort", got: d, n: d.length, missing: 6 - d.length };
       if (d.length === 6 && d[0] === "0") return { ok: false, reason: "pinStart", got: d };
       if (!/^[1-9]\d{5}$/.test(d)) return { ok: false };
@@ -550,10 +557,15 @@
       return { ok: true, value, display, speak: `${spellDigits(d.d)}, ${MONTH_EN[d.m - 1]}, ${spellDigits(d.y)}`, digits: true };
     }
     if (kind === "email") {
-      const e = spokenEmail(text);
+      // an address already written out ("ram.no.reply@example.com") is taken as it is, before any spoken-word fixes
+      const typed = norm(text).match(/(?<![a-z0-9._%+-])[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/g);
+      const e = typed ? typed[typed.length - 1] : spokenEmail(text);
       const m = e.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/);
       // read back the way people say it: "pooja at the rate gmail dot com" (digits one by one)
-      if (m) return { ok: true, value: m[0], display: m[0], speak: sayable(m[0], { dots: true }) };
+      if (m) {
+        if (!/^[a-z0-9_%+-]+(?:\.[a-z0-9_%+-]+)*@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(m[0])) return { ok: false };
+        return { ok: true, value: m[0], display: m[0], speak: sayable(m[0], { dots: true }) };
+      }
       if (e.length > 2 && !e.includes("@")) return { ok: false, reason: "emailNoAt", got: e.slice(0, 60) };
       if (/@/.test(e) && !/@[a-z0-9-]+\.[a-z]{2,}/.test(e)) return { ok: false, reason: "emailNoDomain", got: e.slice(0, 60) };
       return { ok: false };

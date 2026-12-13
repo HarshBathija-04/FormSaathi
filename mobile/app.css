@@ -51,4 +51,4 @@ dt { color: var(--muted); font-size: 14px; margin-top: 12px; } dd { margin: 2px 
 .kiosk .card b { font-size: 30px; }
 .kiosk input, .kiosk select, .kiosk textarea { min-height: 60px; }
 .kiosk .btn { font-size: 22px; min-height: 68px; }
-@media print { header, .btn, .hint { display: none !important; } body { background: #fff; } dl, form { border: 0; } }
+@media print { header, .btn, .hint:not(.keep) { display: none !important; } .hint.keep { border: 2px solid #000; font-weight: 700; } body { background: #fff; } dl, form { border: 0; } }

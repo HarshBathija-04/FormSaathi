@@ -332,3 +332,30 @@ test("scanner rules: field types, the submit button, and spoken email/phone fixe
   assert.equal(V("phone", "ninety eight seventy six five four three two one zero"), "9876543210");
   assert.equal(V("phone", "double nine eight seven six five four three two one"), "9987654321");
 });
+
+test("corrections: the latest try wins, two tries are never glued, 'mobile no' is not a 'no'", () => {
+  const X = (kind, t) => P.extract(F(kind), t);
+  // a half-said correction asks again instead of inventing a number from both tries
+  assert.deepEqual({ ...X("phone", "9876543210 sorry 98") }, { ok: false, reason: "digits" });
+  assert.deepEqual({ ...X("pincode", "452001 nahi 4520") }, { ok: false, reason: "digits" });
+  // "no" here means "number": 12 digits is not a phone number, so ask again
+  assert.equal(X("phone", "my mobile no 129876543210").ok, false);
+  assert.equal(X("phone", "my mobile no 9876543210").value, "9876543210");
+  assert.equal(X("phone", "phone no. 9876543210").value, "9876543210");
+  assert.equal(X("pincode", "pin code no 452001").value, "452001");
+  // still working: plain, spaced, and a full correction in English or Hindi
+  assert.equal(X("phone", "9876543210").value, "9876543210");
+  assert.equal(X("phone", "98765 43210").value, "9876543210");
+  assert.equal(X("phone", "9876543211 nahi 9876543210").value, "9876543210");
+  assert.equal(X("phone", "98765 43210 नहीं 98765 43211").value, "9876543211");
+  assert.equal(X("pincode", "452001 nahi 452010").value, "452010");
+});
+
+test("email: a written address is kept whole; broken addresses are refused", () => {
+  const X = (t) => P.extract(F("email"), t);
+  assert.equal(X("ram.no.reply@example.com").value, "ram.no.reply@example.com");
+  assert.equal(X("my email is ram.no.reply@example.com").value, "ram.no.reply@example.com");
+  assert.equal(X("ram dot no dot reply at example dot com").value, "ram.no.reply@example.com");
+  assert.equal(X("ankit at gmail dot com nahi ankit2 at gmail dot com").value, "ankit2@gmail.com");
+  for (const t of [".ram@example.com", "ram.@example.com", "ram..x@example.com", "ram dot at gmail dot com"]) assert.equal(X(t).ok, false, t);
+});
