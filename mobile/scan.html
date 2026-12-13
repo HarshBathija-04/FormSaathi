@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#034F46">
+<title>Scan a paper form · FormSaathi</title>
+<link rel="manifest" href="/app/manifest.json">
+<link rel="icon" href="/app/icon.svg">
+<link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+<header><a href="/app/" id="back" aria-label="Back">‹</a><h1 id="h">Scan a paper form</h1></header>
+<main id="main">
+  <div id="pick">
+    <p class="lead">Take a clear photo of the whole form, in good light. FormSaathi turns it into questions and asks them out loud.<br>फ़ॉर्म की साफ़ फ़ोटो लें।</p>
+    <label class="card" for="cam" style="margin:0 0 14px;font-weight:400"><div class="ic">📷</div><div><b>Take a photo</b><span>फ़ोटो लें</span></div></label>
+    <input type="file" id="cam" accept="image/*" capture="environment" hidden>
+    <button class="card" id="sample" style="width:100%;border:0;font:inherit;text-align:left"><div class="ic">📄</div><div><b>Use the sample paper form</b><span>Works without a camera or internet AI</span></div></button>
+    <p class="lead" style="font-size:14px">The photo is only used to read the questions. It is not saved. <a href="/app/paper-form" target="_blank">Print the sample paper form</a></p>
+  </div>
+  <p id="status" class="hint" hidden></p>
+</main>
+<script>
+  if (sessionStorage.getItem("formsaathi.kiosk") === "1") document.getElementById("back").href = "/app/kiosk";
+  const $ = (id) => document.getElementById(id);
+  // the printed sample (paper-form.html) as FormSaathi reads it: the demo works with no AI key
+  const SAMPLE = { title: "Ration card application", fields: [
+    { label: "Name of head of family", kind: "text", required: true },
+    { label: "Father's / husband's name", kind: "text", required: true },
+    { label: "Date of birth", kind: "date", required: true },
+    { label: "Mobile number", kind: "tel", required: true },
+    { label: "Full address", kind: "textarea", required: true },
+    { label: "Number of family members", kind: "number", required: true },
+    { label: "Category", kind: "choice", options: ["APL", "BPL", "Antyodaya (AAY)"], required: true },
+    { label: "Annual family income", kind: "choice", options: ["Below ₹1 lakh", "₹1 – 2.5 lakh", "Above ₹2.5 lakh"], required: true },
+    { label: "Do you have an LPG gas connection?", kind: "choice", options: ["Yes", "No"], required: true },
+    { label: "I declare that the details above are true", kind: "check", required: true },
+  ] };
+  const say = (t) => { $("status").hidden = !t; $("status").textContent = t; };
+
+  // phone photos are large: shrink to 1600px JPEG before upload
+  function shrink(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(img.src);
+        resolve(c.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = reject;
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  $("cam").onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    say("Reading your form… फ़ॉर्म पढ़ रहे हैं…");
+    try {
+      const res = await fetch("/api/digitize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image: await shrink(file) }) }).then((r) => r.json());
+      if (res.error === "no-llm") return say("Reading photos needs the AI key on the server. Use the sample paper form instead.");
+      if (res.error || !res.fields?.length) return say("Couldn't read the questions on that photo. Try again with the whole form in view and good light.");
+      build(res);
+    } catch { say("Couldn't reach FormSaathi. Check the internet and try again."); }
+    e.target.value = "";
+  };
+  $("sample").onclick = () => build(SAMPLE);
+
+  function build({ title, fields }) {
+    say("");
+    $("pick").remove();
+    $("h").textContent = title;
+    const form = document.createElement("form");
+    form.noValidate = true;
+    const add = (tag, props, parent = form) => parent.appendChild(Object.assign(document.createElement(tag), props));
+    add("input", { type: "hidden", name: "form", value: title });
+    fields.forEach((f, i) => {
+      const id = "q" + i, name = f.label, star = f.required ? " *" : "";
+      if (f.kind === "check") {
+        const l = add("label", { className: "opt" });
+        add("input", { type: "checkbox", id, name, value: "Yes", required: f.required }, l);
+        l.append(" " + f.label + star);
+        return;
+      }
+      if (f.kind === "choice" && f.options.length <= 4) {
+        const fs = add("fieldset", {});
+        add("legend", { textContent: f.label + star }, fs);
+        f.options.forEach((o, j) => {
+          const l = add("label", { className: "opt" }, fs);
+          add("input", { type: "radio", name, value: o, required: f.required && j === 0 }, l);
+          l.append(" " + o);
+        });
+        return;
+      }
+      add("label", { htmlFor: id, textContent: f.label + star });
+      if (f.kind === "choice") {
+        const s = add("select", { id, name, required: f.required });
+        add("option", { value: "", textContent: "-- Select --" }, s);
+        f.options.forEach((o) => add("option", { textContent: o }, s));
+      } else if (f.kind === "textarea") add("textarea", { id, name, required: f.required });
+      else add("input", { id, name, type: f.kind === "text" ? "text" : f.kind, required: f.required });
+    });
+    add("button", { className: "btn", type: "submit", textContent: "Finish and print" });
+    add("p", { className: "hint", textContent: "Tap the orange mic and answer out loud. बोलकर जवाब दें।" }, $("main"));
+    $("main").appendChild(form);
+    startAssistant();
+  }
+</script>
+<script src="/app/app.js"></script>
+</body>
+</html>

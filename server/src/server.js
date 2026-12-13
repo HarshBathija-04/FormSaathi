@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { summarize, llmConfigured, modelName } from "./summarizer.js";
 import { scrapeSite, scraperConfigured } from "./scraper.js";
 import { converse } from "./converse.js";
+import { digitize } from "./digitize.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, "..", "..");
@@ -120,6 +121,19 @@ async function apiHandler(req, res) {
     } catch (err) {
       console.error("[converse] failed:", /^Groq \d/.test(err?.message) ? err.message : err?.name || "error"); // status only, never what was said
       return send(res, 200, JSON.stringify({ error: "ai-failed" }), MIME[".json"], CORS);
+    }
+  }
+
+  // A photo of a paper form → its questions (kiosk and app "scan a paper form"). The photo is not kept.
+  if (pathname === "/api/digitize" && req.method === "POST") {
+    const ip = req.socket.remoteAddress || "";
+    const n = (hits.get(ip) || 0) + 1;
+    hits.set(ip, n);
+    if (n > SUMMARIZE_PER_MIN) return send(res, 429, JSON.stringify({ error: "Too many requests, try again in a minute" }), MIME[".json"], CORS);
+    try {
+      return send(res, 200, JSON.stringify(await digitize(await readJson(req, 6_000_000))), MIME[".json"], CORS);
+    } catch (err) {
+      return send(res, 400, JSON.stringify({ error: String(err.message || err) }), MIME[".json"], CORS);
     }
   }
 

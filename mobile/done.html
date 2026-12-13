@@ -29,6 +29,14 @@
     out.append(dt, dd);
   }
   if (!q.length) out.textContent = "Nothing filled yet.";
+  // kiosk: print straight away (Chrome started with --kiosk-printing prints with no dialog), then wipe
+  // this person's answers and go back to the start screen for the next person
+  if (sessionStorage.getItem("formsaathi.kiosk") === "1") {
+    const next = () => { sessionStorage.removeItem("formsaathi.filled"); location.href = "/app/kiosk"; };
+    document.querySelector('a.btn').href = "/app/kiosk";
+    document.querySelector('a.btn').onclick = (e) => { e.preventDefault(); next(); };
+    if (q.length) { addEventListener("afterprint", () => setTimeout(next, 15000)); setTimeout(print, 800); }
+  }
 </script>
 <script src="/app/app.js"></script>
 </body>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#034F46">
+<title>FormSaathi kiosk</title>
+<link rel="icon" href="/app/icon.svg">
+<link rel="stylesheet" href="/app/app.css">
+<script>
+  // this screen is shared: start kiosk mode and forget the last person's language and answers
+  sessionStorage.setItem("formsaathi.kiosk", "1");
+  sessionStorage.removeItem("formsaathi.filled");
+  localStorage.removeItem("formsaathi.lang");
+</script>
+</head>
+<body>
+<header><h1>🎙️ FormSaathi · फ़ॉर्म भरने में मदद</h1></header>
+<main>
+  <p class="lead">Touch a form to begin. FormSaathi asks you each question out loud, in your language, and prints the filled form.<br>फ़ॉर्म छुएँ। सवाल आपकी भाषा में पूछे जाएँगे, और भरा हुआ फ़ॉर्म प्रिंट होगा।</p>
+  <a class="card" href="/app/scan"><div class="ic">📷</div><div><b>I have a paper form</b><span>कागज़ का फ़ॉर्म है · hold it up to the camera</span></div></a>
+  <a class="card" href="/app/bank"><div class="ic">🏦</div><div><b>Open a bank account</b><span>बैंक खाता खोलें</span></div></a>
+  <a class="card" href="/app/hospital"><div class="ic">🏥</div><div><b>Hospital OPD registration</b><span>अस्पताल पंजीकरण</span></div></a>
+  <p class="lead" style="font-size:16px">Nothing is saved on this screen. Your answers are cleared after printing or after 2 minutes without a touch.</p>
+</main>
+<script src="/app/app.js"></script>
+</body>
+</html>
