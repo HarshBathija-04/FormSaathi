@@ -54,7 +54,7 @@ function runApp(fields, draft, { dataset = {}, session = {} } = {}) {
   let submit;
   const button = { disabled: true };
   const form = { dataset, elements, reportValidity: () => true, before() {}, append() {}, addEventListener: (t, f) => { submit = f; },
-    querySelectorAll: (s) => (s === "button[disabled]" ? [button].filter((b) => b.disabled) : elements).filter((e) => e === button || e.name === s.match(/^\[name="(.*)"\]$/)?.[1]), querySelector: (s) => form.querySelectorAll(s)[0] || null };
+    querySelectorAll: (s) => (s === "[data-fs-submit]" ? [button].filter((b) => b.disabled) : elements).filter((e) => e === button || e.name === s.match(/^\[name="(.*)"\]$/)?.[1]), querySelector: (s) => form.querySelectorAll(s)[0] || null };
   const sessionStorage = store(session), localStorage = store(draft ? { [KEY]: JSON.stringify(draft) } : {});
   vm.runInNewContext(read("mobile/app.js"), { window: {}, navigator: {}, sessionStorage, localStorage, location: { pathname: "/app/bank", href: "" }, CSS: { escape: (s) => s }, addEventListener() {},
     document: { documentElement: { classList: { add() {} } }, querySelector: (s) => (s === "form" ? form : null), createElement: node, body: { appendChild() {}, append() {} }, head: { appendChild() {} } } });
@@ -151,8 +151,10 @@ test("mobile: an app update stops, keeping the older copy, when a page's script 
   assert.equal([...store.keys()].some((k) => k !== "formsaathi-app-v1" && k !== "other-app-data" && store.get(k).has("https://x/app/bank")), false);
 });
 
-test("mobile: the bank and hospital pages keep Submit off until app.js has put its guard on", () => {
-  for (const f of ["mobile/bank.html", "mobile/hospital.html"]) assert.match(read(f), /<button class="btn" type="submit" disabled>/, f);
+test("mobile: the bank, hospital and scanned forms keep Submit off until app.js has put its guard on", () => {
+  for (const f of ["mobile/bank.html", "mobile/hospital.html"]) assert.match(read(f), /<button class="btn" type="submit" data-fs-submit disabled>/, f);
+  assert.match(read("mobile/scan.html"), /type: "submit", disabled: true,[^\n]*\.setAttribute\("data-fs-submit", ""\)/);
+  assert.doesNotMatch(read("mobile/app.js"), /button\[disabled\]/); // only the marked Submit is switched on, never other disabled buttons
   assert.equal(runApp([{ name: "Full name" }]).button.disabled, false);
 });
 
@@ -164,6 +166,9 @@ test("mobile: an app update saves the main pages first and drops only FormSaathi
   assert.deepEqual([...store.keys()].sort(), [v, "other-app-data"]); // the other app's cache stays
   assert.notEqual(v, "formsaathi-app-v1");
   assert.equal(store.get(v).get("https://x/app/done"), "ok"); // saved during the update, despite the missing logo
+  // the voice assistant opens offline too: every script demo-loader.js loads is saved
+  const files = JSON.parse(read("server/public/demo-loader.js").match(/const files = (\[.*?\]);/)[1]);
+  for (const f of ["demo-loader.js", ...files.map((n) => `content/${n}.js`)]) assert.equal(store.get(v).get(`https://x/ext/${f}`), "ok", f);
   // offline right after the update: the result page still opens, from FormSaathi's own cache only
   assert.equal(await run("fetch", { request: { method: "GET", url: "https://x/app/done" } }), "ok");
   assert.equal(await run("fetch", { request: { method: "GET", url: "https://x/app/elsewhere" } }), undefined);

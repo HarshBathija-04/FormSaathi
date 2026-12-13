@@ -1,9 +1,11 @@
 // Network first, so the app is always current; the cached copy only helps when the network is gone.
-const CACHE = "formsaathi-app-v4";
+const CACHE = "formsaathi-app-v5";
 // every page, its script and its style must be saved, or the update stops and the older copy stays in use:
 // a page cached without app.js would have no guard on its form
 const SHELL = ["/app/", "/app/done", "/app/verify", "/app/kiosk", "/app/bank", "/app/hospital", "/app/scan", "/app/app.js", "/app/app.css"];
-const EXTRA = ["/app/logo.png", "/app/manifest.json"]; // nice offline, never worth failing an update over
+// nice offline, never worth failing an update over; the voice assistant is the same list demo-loader.js loads
+const EXTRA = ["/app/logo.png", "/app/manifest.json", "/ext/demo-loader.js",
+  ...["core", "i18n", "scanner", "parser", "context", "voice", "ui", "agent", "main"].map((f) => `/ext/content/${f}.js`)];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE)
   .then((c) => c.addAll(SHELL).then(() => Promise.allSettled(EXTRA.map((u) => c.add(u)))))
   .then(() => self.skipWaiting())));

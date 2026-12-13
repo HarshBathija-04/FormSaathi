@@ -137,13 +137,15 @@
       } else if (f.kind === "textarea") add("textarea", { id, name, required: f.required });
       else add("input", { id, name, type: f.kind === "text" ? "text" : f.kind, required: f.required });
     });
-    add("button", { className: "btn", type: "submit", textContent: "Finish and print" });
+    // off until app.js has put its guard on, like the bank and hospital pages
+    add("button", { className: "btn", type: "submit", disabled: true, textContent: "Finish and print" }).setAttribute("data-fs-submit", "");
     // what this form is for, from the scan or from the company: read before the questions start
     const about = [t.purpose, t.documents?.length ? "Keep ready: " + t.documents.join(", ") + "." : "", t.help].filter(Boolean).join(" ");
     if (about) add("p", { className: "hint", textContent: (t.verified ? "✔ " : "") + about }, $("main"));
     add("p", { className: "hint", textContent: "Tap the FormSaathi button and answer out loud. बोलकर जवाब दें।" }, $("main"));
     $("main").appendChild(form);
-    startAssistant();
+    if (typeof startAssistant === "function") startAssistant();
+    else say("The app did not load fully. Check your internet and open this page again.");
   }
 </script>
 <script src="/app/app.js"></script>
