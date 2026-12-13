@@ -53,6 +53,34 @@
     }
   }
 
+  // Talk over FormSaathi, like a real conversation: while it speaks, the mic listens too, and as soon as
+  // the person starts saying something it stops mid-sentence. Words that match what FormSaathi itself
+  // is saying are ignored (its own voice coming back through the speakers). Off on phones, where opening
+  // the mic during speech beeps and pauses the voice: there a tap on the mic interrupts instead.
+  const TOUCH = /Android|iPhone|iPad|Mobile/i.test(globalThis.navigator?.userAgent || "");
+  const words = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+  function bargeWatch(locale, spoken, onBarge) {
+    if (!SR || TOUCH) return () => {};
+    const said = new Set(words(spoken));
+    let stopped = false;
+    const r = new SR();
+    r.lang = locale; r.interimResults = true; r.continuous = true;
+    const stop = () => { stopped = true; try { r.abort(); } catch {} };
+    r.onresult = (e) => {
+      let t = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript + " ";
+      const w = words(t);
+      if (w.length < 2) return; // a cough or "hmm" is not an interruption
+      if (w.filter((x) => said.has(x)).length / w.length > 0.5) return; // echo of its own voice
+      stop();
+      onBarge(t.trim());
+    };
+    r.onerror = (e) => { if (e.error === "not-allowed") stop(); };
+    r.onend = () => { if (!stopped) try { r.start(); } catch {} };
+    try { r.start(); } catch { return () => {}; }
+    return stop;
+  }
+
   function stopSpeaking() { speakToken++; if (synth) synth.cancel(); }
 
   // One listening turn. Resolves {text, alts, confidence} or {error}.
@@ -149,7 +177,7 @@
   }
 
   FS.voice = {
-    speak, stopSpeaking, listen, abort, micPermission,
+    speak, stopSpeaking, listen, abort, micPermission, bargeWatch,
     setRate(r) { rate = Math.min(1.4, Math.max(0.6, Number(r) || 0.95)); },
     getRate: () => rate,
     supported: { stt: Boolean(SR), tts: Boolean(synth) },

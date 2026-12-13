@@ -50,6 +50,3 @@ phone / kiosk camera ──photo──▶ /api/digitize ──▶ Groq vision �
 - What a person says or types, their answers, and live-mode camera frames are used in memory for one reply and never stored.
 - Database file: `server/data/formsaathi.db`, or `FORMSAATHI_DB`. On Render's free plan the disk resets on each deploy: attach a disk or move to a hosted database before relying on it.
 
-## Live mode
-
-`live.html`: the camera stays on and the mic keeps listening. Each time the person finishes a sentence, the current frame and what they said go to `/api/live` (Groq vision, about one second) and the reply is spoken. Talking over FormSaathi, or tapping the button, stops it mid-sentence so the person can carry on, like a video call. Shortcut: this is turn by turn with fast replies, not a streaming audio model.

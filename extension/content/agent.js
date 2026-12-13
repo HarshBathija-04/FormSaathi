@@ -158,7 +158,11 @@
     ui.quick(listen ? quickReplies() : []);
     ui.say(show || text, { kind, title });
     ui.setState("speaking");
+    // the person may answer before the question ends: stop talking and go straight to listening
+    const stopWatch = listen && (await voice.micPermission()) === "granted"
+      ? voice.bargeWatch(L().recog, show || text, () => { if (my === st.turn) voice.stopSpeaking(); }) : () => {};
     await voice.speak(text, L().tts);
+    stopWatch();
     if (my !== st.turn || st.paused) return false; // interrupted (stop / pause / typed input / edit)
     if (listen) await listenOnce(my);
     else ui.setState("idle");
