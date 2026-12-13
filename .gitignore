@@ -11,3 +11,5 @@ node_modules/
 /server/data/
 /server/public/FormSaathi-extension.zip
 .impeccable/hook.cache.json
+video/
+video-animated/
