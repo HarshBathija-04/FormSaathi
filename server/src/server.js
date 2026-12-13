@@ -40,7 +40,7 @@ function send(res, status, body, type = "text/plain; charset=utf-8", extra = {})
   res.end(body);
 }
 
-function serveStatic(req, res, baseDir, { inject = false } = {}) {
+function serveStatic(req, res, baseDir, { inject = false, noindex = false } = {}) {
   let urlPath = decodeURIComponent(new URL(req.url, "http://x").pathname);
   if (urlPath.endsWith("/")) urlPath += "index.html";
   if (!path.extname(urlPath) && !urlPath.startsWith("/.well-known")) urlPath += ".html";
@@ -50,14 +50,16 @@ function serveStatic(req, res, baseDir, { inject = false } = {}) {
     if (err) return send(res, 404, "<h1>404 — page not found</h1>", MIME[".html"]);
     const ext = path.extname(file);
     let body = data;
-    if (inject && ext === ".html") {
+    if (inject && [".html", ".xml", ".txt"].includes(ext)) {
       body = data.toString("utf8").replaceAll("{{FORMSAATHI_API}}", apiBase(req))
         .replaceAll("{{BANK_URL}}", siteUrl(req, "BANK_URL", PORT_BANK))
         .replaceAll("{{HOSPITAL_URL}}", siteUrl(req, "HOSPITAL_URL", PORT_HOSPITAL));
     }
     send(res, 200, body, MIME[ext] || "application/octet-stream", {
       "Access-Control-Allow-Origin": "*",
-      "Cache-Control": "no-store",
+      "Cache-Control": ext === ".png" ? "public, max-age=86400" : "no-store",
+      // the demo bank and hospital are made up: keep them out of search results
+      ...(noindex && { "X-Robots-Tag": "noindex, nofollow" }),
     });
   });
 }
@@ -169,8 +171,8 @@ function start(port, handler, name) {
 
 const SITES = {
   api: [PORT_API, apiHandler, "Main screen + API"],
-  bank: [PORT_BANK, (q, s) => serveStatic(q, s, path.join(ROOT, "demo-sites", "gramin-bank"), { inject: true }), "Demo 1: Gramin Bank (with context file)"],
-  hospital: [PORT_HOSPITAL, (q, s) => serveStatic(q, s, path.join(ROOT, "demo-sites", "sehat-hospital"), { inject: true }), "Demo 2: Sehat Hospital (no context file)"],
+  bank: [PORT_BANK, (q, s) => serveStatic(q, s, path.join(ROOT, "demo-sites", "gramin-bank"), { inject: true, noindex: true }), "Demo 1: Gramin Bank (with context file)"],
+  hospital: [PORT_HOSPITAL, (q, s) => serveStatic(q, s, path.join(ROOT, "demo-sites", "sehat-hospital"), { inject: true, noindex: true }), "Demo 2: Sehat Hospital (no context file)"],
 };
 // Hosts that give each service one port (e.g. Render): SITE=api|bank|hospital serves just that site on $PORT.
 const SITE = process.env.SITE || "";
