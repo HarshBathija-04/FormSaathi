@@ -127,6 +127,25 @@ async function verdictFor(file) {
   return $("verdict").textContent;
 }
 
+test("mobile: an app update saves the main pages first and drops only FormSaathi's own older caches", async () => {
+  const store = new Map([["formsaathi-app-v1", new Map()], ["other-app-data", new Map()]]);
+  const open = async (n) => { if (!store.has(n)) store.set(n, new Map()); const m = store.get(n);
+    const abs = (r) => new URL(r.url || r, "https://x").href; // the real Cache API keys by full address
+    return { add: async (u) => { if (u.includes("scan")) throw new Error("404"); m.set(abs(u), "ok"); }, put: async (r, v) => m.set(abs(r), v), match: async (r) => m.get(abs(r)) }; };
+  const on = {};
+  vm.runInNewContext(read("mobile/sw.js"), { self: { addEventListener: (t, f) => { on[t] = f; }, skipWaiting: async () => {}, clients: { claim: async () => {} } },
+    caches: { open, keys: async () => [...store.keys()], delete: async (k) => store.delete(k), match: async () => "from another cache" }, location: { origin: "https://x" },
+    fetch: async () => { throw new Error("offline"); }, URL });
+  const run = async (t, ev = {}) => { let p; on[t]({ ...ev, waitUntil: (x) => { p = x; }, respondWith: (x) => { p = x; } }); return p; };
+  await run("install");
+  await run("activate");
+  assert.deepEqual([...store.keys()].sort(), ["formsaathi-app-v3", "other-app-data"]); // the other app's cache stays
+  assert.equal(store.get("formsaathi-app-v3").get("https://x/app/done"), "ok"); // saved during the update, despite one missing file
+  // offline right after the update: the result page still opens, from FormSaathi's own cache only
+  assert.equal(await run("fetch", { request: { method: "GET", url: "https://x/app/done" } }), "ok");
+  assert.equal(await run("fetch", { request: { method: "GET", url: "https://x/app/elsewhere" } }), undefined);
+});
+
 test("mobile: 'Fill another form' clears the answers together with the partial and signature marks", async () => {
   const session = { "formsaathi.filled": "x", "formsaathi.partial": "1", "formsaathi.sign": "required" };
   const done = await runDone([["form", "Test form"], ["Full name", "Asha"]], session);
