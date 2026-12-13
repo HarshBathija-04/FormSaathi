@@ -17,6 +17,8 @@ test("digitize: model output is cleaned and capped before it reaches the page", 
   assert.equal(out.fields[2].kind, "text"); // a choice with one option is just a text box
   assert.equal(out.fields[3].kind, "text");
   assert.equal(out.fields[0].required, true);
+  // a signature box is kept, to be signed with a finger on the result page
+  assert.equal(checkFields({ fields: [{ label: "Signature:", kind: "signature" }] }).fields[0].kind, "signature");
   assert.deepEqual(checkFields(null), { title: "Scanned form", blank: false, fields: [], meta: { organisation: "", purpose: "", documents: [] } });
   // only a form the model calls blank may join the shared library; a filled or unsure one never does
   assert.equal(checkFields({ filled: false }).blank, true);

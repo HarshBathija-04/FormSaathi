@@ -37,6 +37,8 @@
 <script>
   const q = JSON.parse(sessionStorage.getItem("formsaathi.filled") || "[]");
   document.getElementById("title").textContent = (q.find(([k]) => k === "form") || [, "Form"])[1];
+  // the scanned paper form had a signature box: say so on the pad
+  if (sessionStorage.getItem("formsaathi.sign") === "1") document.querySelector("#padBox b").textContent = "✍️ This form needs your signature: sign with your finger";
   const out = document.getElementById("out");
   for (const [k, v] of q) {
     if (k === "form" || !v) continue;

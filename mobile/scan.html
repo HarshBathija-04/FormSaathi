@@ -106,8 +106,11 @@
     form.noValidate = true;
     const add = (tag, props, parent = form) => parent.appendChild(Object.assign(document.createElement(tag), props));
     add("input", { type: "hidden", name: "form", value: title });
+    // a signature can't be spoken or typed: it is shown here and drawn with a finger on the result page
+    sessionStorage.setItem("formsaathi.sign", fields.some((f) => f.kind === "signature") ? "1" : "0");
     fields.forEach((f, i) => {
       const id = "q" + i, name = f.label, star = f.required ? " *" : "";
+      if (f.kind === "signature") return add("p", { className: "hint", textContent: `✍️ ${f.label}${star}: you sign with your finger on the next page.` });
       if (f.kind === "check") {
         const l = add("label", { className: "opt" });
         add("input", { type: "checkbox", id, name, value: "Yes", required: f.required }, l);
