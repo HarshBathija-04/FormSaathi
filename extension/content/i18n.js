@@ -480,7 +480,7 @@
 
   // ---- vocabulary for intents (matched on lowercase text, any script) ----
   const V = {
-    yes: ["yes", "yeah", "yep", "ya", "yup", "correct", "right", "sure", "ok", "okay", "true", "done", "haan", "han", "haa", "ha", "haanji", "haan ji", "ji", "ji haan", "sahi", "sahi hai", "theek", "theek hai", "thik hai", "bilkul", "hmm", "हाँ", "हां", "हा", "जी", "जी हाँ", "जी हां", "सही", "सही है", "ठीक", "ठीक है", "बिल्कुल", "ஆம்", "ஆமா", "சரி", "হ্যাঁ", "ঠিক", "হ্যা", "हो", "होय", "बरोबर", "అవును", "సరే", "ಹೌದು", "ಸರಿ", "હા", "બરાબર", "submit karo", "submit kar do", "jama karo", "जमा करो", "जमा कर दो"],
+    yes: ["yes", "yeah", "yep", "ya", "yup", "correct", "right", "sure", "ok", "okay", "true", "done", "haan", "han", "haa", "ha", "haanji", "haan ji", "ji", "ji haan", "sahi", "sahi hai", "theek", "theek hai", "thik hai", "bilkul", "hmm", "हाँ", "हां", "हा", "जी", "जी हाँ", "जी हां", "सही", "सही है", "ठीक", "ठीक है", "बिल्कुल", "ஆம்", "ஆமா", "ஆமாம்", "சரி", "হ্যাঁ", "ঠিক", "হ্যা", "हो", "होय", "बरोबर", "అవును", "సరే", "ಹೌದು", "ಸರಿ", "હા", "બરાબર", "submit karo", "submit kar do", "jama karo", "जमा करो", "जमा कर दो"],
     no: ["no", "not", "isn't", "isnt", "don't", "dont", "nope", "nah", "wrong", "not right", "incorrect", "not yet", "not now", "wait", "later", "abhi nahi", "abhi nahin", "ruko", "ruk jao", "baad mein", "baad me", "अभी नहीं", "रुको", "रुकिए", "बाद में", "galat", "nahi", "nahin", "nai", "na", "mat", "गलत", "ग़लत", "नहीं", "नही", "ना", "मत", "இல்லை", "না", "नाही", "కాదు", "లేదు", "ಇಲ್ಲ", "ના", "નહીં"],
   };
   const CMD = {

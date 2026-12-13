@@ -73,7 +73,7 @@ test("free text keeps the user's capitals and commas", () => {
 });
 
 test("yes / no in many languages", () => {
-  for (const y of ["haan", "हाँ सही है", "yes correct", "ji haan", "ஆம்", "হ্যাঁ"]) assert.equal(P.isYes(y), true, y);
+  for (const y of ["haan", "हाँ सही है", "yes correct", "ji haan", "ஆம்", "ஆமாம்", "হ্যাঁ"]) assert.equal(P.isYes(y), true, y);
   for (const n of ["nahi", "नहीं", "no", "galat hai", "இல்லை"]) assert.equal(P.isNo(n), true, n);
   assert.equal(P.isYes("nahi sahi nahi hai"), false);
 });

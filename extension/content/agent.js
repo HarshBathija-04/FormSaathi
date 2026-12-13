@@ -239,7 +239,7 @@
     "bhej do", "theek hai submit karo",
     "हाँ", "हां", "हाँ जी", "हां जी", "जी हाँ", "जी हां", "जमा करो", "जमा कर दो", "हाँ जमा करो", "हां जमा करो", "हाँ जमा कर दो",
     "हां जमा कर दो", "जी हाँ जमा कर दो", "जी हां जमा कर दो", "भेज दो",
-    "ஆம்", "ஆமா", "হ্যাঁ", "হ্যা", "होय", "అవును", "ಹೌದು", "હા"]); // the plain yes of Tamil, Bengali, Marathi, Telugu, Kannada, Gujarati
+    "ஆம்", "ஆமா", "ஆமாம்", "হ্যাঁ", "হ্যা", "होय", "అవును", "ಹೌದು", "હા"]); // the plain yes of Tamil, Bengali, Marathi, Telugu, Kannada, Gujarati
   const clearYes = (text) => {
     const s = String(text || "").toLowerCase().replace(/^[\s.,!।]+|[\s.,!।]+$/g, "").replace(/\s*,\s*/g, " ").replace(/\s+/g, " ");
     return !/[?？]/.test(s) && CONSENT.has(s);

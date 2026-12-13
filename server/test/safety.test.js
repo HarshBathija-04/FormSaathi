@@ -24,7 +24,7 @@ const strip = (s) => { const c = { n: 0 }; return { text: ctx.FS.context.stripIn
 const CONSENT_OK = ["yes", "Yes.", "YES!", " yes ", "haan", "haan ji", "ji haan", "yes, submit it", "yes please submit the form", "yes submit",
   "yes please submit", "submit the form", "submit now", "please submit", "yes send it", "haan submit karo", "haan jama karo", "jama karo",
   "jama kar do", "bhej do", "theek hai submit karo", "जी हाँ, जमा कर दो", "हाँ", "हां", "हाँ जी", "जी हाँ", "जमा कर दो", "हाँ जमा कर दो", "भेज दो",
-  "submit kar do", "ஆம்", "হ্যাঁ", "होय", "అవును", "ಹೌದು", "હા", "submit", "submit it", "submit karo", "जमा करो", "send it", "हाँ।"];
+  "submit kar do", "ஆம்", "ஆமாம்", "হ্যাঁ", "होय", "అవును", "ಹೌದು", "હા", "submit", "submit it", "submit karo", "जमा करो", "send it", "हाँ।"];
 // round 3: a whole utterance must be one complete consent phrase; anything around it, and a typed tick, never submits
 const CONSENT_NO = ["submit, right", "submit the form right", "send it okay", "submit now right", "✓", "✔", "✓ ✓", "yes ✓", "theek hai", "sahi hai",
   "haan theek hai", "yes right", "submit please okay", "ok submit", "yes yes", "हाँ?", "submit karo kya", "what is submit"];
