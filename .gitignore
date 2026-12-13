@@ -10,3 +10,4 @@ node_modules/
 /FormSaathi-logo*.png
 /server/data/
 /server/public/FormSaathi-extension.zip
+.impeccable/hook.cache.json
