@@ -149,7 +149,8 @@ test("a secret word never reaches the AI or the conversation history", async () 
   try {
     for (const [s, secret] of [["my password mango", "mango"], ["my password is the red house", "red house"],
       ["my accountNumber 12345678", "12345678"], ["my otp is 456789", "456789"], ["Enter O T P 4 5 6 7", "4 5 6 7"],
-      ["mera account ka number 1234567890 hai", "1234567890"], ["mera khata number 1234567890 hai", "1234567890"], ["मेरा खाता संख्या 1234567890 है", "1234567890"]]) {
+      ["mera account ka number 1234567890 hai", "1234567890"], ["mera khata number 1234567890 hai", "1234567890"], ["मेरा खाता संख्या 1234567890 है", "1234567890"],
+      ["mere khate ka number 1234567890 hai", "1234567890"], ["mere khaate ka number 1234567890 hai", "1234567890"], ["मेरे खाते का नंबर 1234567890 है", "1234567890"]]) {
       const { calls, talk } = await say(fakeField({ kind: "name", label: "Full Name" }), s);
       assert.equal(calls.length, 0, s);
       assert.ok(!talk.includes(secret), s);
