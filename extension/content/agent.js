@@ -22,7 +22,7 @@
   const labelOf = (f) => short(friendlyLabel(f.label, st.lang));
   // Everything after the first secret word is hidden ("my password mango" → "my password ••••••••"), and 11+ digit runs always.
   // Bare "pin" is not a secret word here ("my pin is 110001" is a postal code). Kept on one line: test/mask.test.js reads it.
-  const maskSecrets = (s) => { const t = String(s || ""), m = /(?<![\p{L}\p{M}])(?:pass ?words?|passcode|m-?pin|upi pin|atm pin|otp|o\.? ?t\.? ?p|cvv|cvc|aadhaa?r|आधार|pan|uid|abha|passport|account ?(?:number|no)|a\/c|खाता|verification code|security code|card ?(?:number|no)|पासवर्ड|ओटीपी|एमपिन|पिन(?![\s-]?कोड))(?:\s*(?:number|no|code|नंबर|संख्या))?(?![\p{L}\p{M}])/iu.exec(t), cut = m && /[\p{L}\p{N}]/u.test(t.slice(m.index + m[0].length)) ? t.slice(0, m.index + m[0].length) + " ••••••••" : t; return cut.replace(/\p{Nd}[\p{Nd}\s-]{9,}\p{Nd}/gu, (d) => (d.replace(/\P{Nd}/gu, "").length >= 11 ? "••••••••" : d)); };
+  const maskSecrets = (s) => { const t = String(s || ""), a = /(?<![\p{L}\p{M}])(?:pass ?words?|passcode|m-?pin|upi pin|atm pin|otp|o\.? ?t\.? ?p|cvv|cvc|aadhaa?r|आधार|pan|uid|abha|passport|account ?(?:number|no)|a\/c|खाता|verification code|security code|card ?(?:number|no)|पासवर्ड|ओटीपी|एमपिन|पिन(?![\s-]?कोड))(?:\s*(?:number|no|code|नंबर|संख्या))?(?![\p{L}\p{M}])/iu.exec(t), b = /u ?p ?i|atm|card|debit|credit|bank|transaction|यूपीआई|एटीएम|बैंक|कार्ड/iu.test(t) ? /pin(?![\s-]*code)|पिन(?![\s-]?कोड)/iu.exec(t) : null, m = a && b ? (a.index <= b.index ? a : b) : a || b, cut = m && /[\p{L}\p{N}]/u.test(t.slice(m.index + m[0].length)) ? t.slice(0, m.index + m[0].length) + " ••••••••" : t; return cut.replace(/\p{Nd}[\p{Nd}\s-]{9,}\p{Nd}/gu, (d) => (d.replace(/\P{Nd}/gu, "").length >= 11 ? "••••••••" : d)); };
 
   // ---------- field knowledge (site file + summarizer) ----------
   function ctxField(f) {
@@ -195,10 +195,12 @@
     }
     if (my !== st.turn || st.paused) return;
     ui.setState("listening");
-    if (said) ui.heard(maskSecrets(said), true);
+    // half-heard words get the same secret check as a full answer: a possible secret shows only dots
+    const live = (t) => ui.heard(secretSaid(t, ["ask", "confirm"].includes(st.mode) ? cur() : null) ? "••••••••" : maskSecrets(t), true);
+    if (said) live(said);
     // after an interruption they may already be done: wait only briefly for more, not the full 15 s
     const timing = said ? { ...listenTiming(), timeoutMs: 2000 } : listenTiming();
-    const r = await voice.listen(L().recog, { ...timing, onInterim: (x) => ui.heard(maskSecrets(`${said} ${x}`.trim()), true) });
+    const r = await voice.listen(L().recog, { ...timing, onInterim: (x) => live(`${said} ${x}`.trim()) });
     if (my !== st.turn || st.paused) return;
     // only plain silence means "that was the whole answer"; a mic or network error is still an error
     if (r.error && (!said || r.error !== "no-speech")) return onListenError(r.error);
@@ -251,10 +253,22 @@
   // A money word anywhere ("UPI ka PIN 123456", "my PIN for UPI", "ATM pin") makes it a money PIN, never a
   // postal one, even on the PIN-code question; only plain answers like "pin 302017" are postal
   const MONEY_PIN = /(?<![\p{L}\p{M}])(upi|atm|card|debit|credit|bank|banking|netbanking|transaction|secret|security|m-?pin|t-?pin)(?![\p{L}\p{M}])|यूपीआई|एटीएम|बैंक|कार्ड/iu;
+  // speech text as words: "upipin"/"cardpin" split, "U P I" joined, "accountNumber" split, lower case
+  const secretText = (t) => S.forSecretCheck(String(t || "").replace(/(upi|atm|card|bank|debit|credit)(?=pin)/giu, "$1 ")).replace(/\s+/g, " ").toLowerCase();
+  // the only words a plain postal answer has besides its digits ("mera pin code 302017 hai")
+  const POSTAL = new Set(["pin", "pincode", "code", "postal", "area", "mera", "meri", "my", "is", "hai", "ka", "ki", "the", "number", "no",
+    "पिन", "पिनकोड", "कोड", "है", "मेरा", "मेरी", "का", "की", "नंबर"]);
   function secretSaid(text, f) {
-    if (f?.kind === "pincode" && MONEY_PIN.test(String(text || ""))) return true;
-    const s = f?.kind === "pincode" ? String(text || "").replace(/(?<![\p{L}\p{M}])pin(?![\p{L}\p{M}])|पिन/giu, " ") : String(text || "");
-    if (S.SENSITIVE_RE.test(S.forSecretCheck(s).replace(/\s+/g, " "))) return true;
+    let s = String(text || "");
+    if (f?.kind === "pincode") {
+      const n = secretText(s);
+      if (MONEY_PIN.test(n)) return true;
+      const words = P.wordsToNumbers(n).replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+      // a "pin" with anything else besides postal words and digits may be a money PIN: not a postal answer
+      if (words.some((w) => /pin|पिन/u.test(w)) && words.some((w) => !POSTAL.has(w) && !/^\p{Nd}+$/u.test(w))) return true;
+      s = s.replace(/(?<![\p{L}\p{M}])pin(?![\p{L}\p{M}])|पिन/giu, " ");
+    }
+    if (S.SENSITIVE_RE.test(secretText(s))) return true;
     return f?.kind !== "phone" && (P.norm(text).match(/\p{Nd}[\p{Nd}\s-]{9,}\p{Nd}/gu) || []).some((m) => m.replace(/\P{Nd}/gu, "").length >= 11);
   }
   // What was said with a secret word in it gets a local answer only: an option of the current choice question
@@ -1103,7 +1117,8 @@
       const f = fieldById(id);
       if (f) jumpTo(f, "review");
     },
-    onSubmit() { st.turn++; voice.abort(); voice.stopSpeaking(); return submitFlow(); },
+    // the on-screen Submit only asks the final question: a spoken or typed clear yes (handle → clearYes) submits
+    onSubmit() { st.turn++; voice.abort(); voice.stopSpeaking(); st.mode = "review"; return prompt(T("submitAsk")); },
     onLang(code) { st.turn++; voice.abort(); return switchLang(code, st.mode === "askLang"); },
     // cut the current speech short and go straight to listening
     onStopSpeaking() { voice.stopSpeaking(); },

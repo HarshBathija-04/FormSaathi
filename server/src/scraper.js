@@ -21,13 +21,13 @@ const INJECTION = /(ignore|disregard|forget)\b.{0,30}\b(instruction|rules|prompt
 // Website text that names a secret is dropped, STRICTLY (same rules as extension/content/context.js; test/security.test.js
 // keeps the two in step): any sentence mentioning one goes unless it is only a warning ("never share your OTP").
 const SECRET_WORD = /\botp|otp\b|password|passcode|\bm?pin\b(?![\s-]?code)|upi ?pin|cvv|cvc|aadhaa?r|security code|verification code|card ?(?:number|no)\b|account ?(?:number|no)\b|\bacct? ?(?:no|number)\b|\bacno\b|a\/c ?(?:no|number)|ओटीपी|पासवर्ड|पिन(?![\s-]?कोड)|सीवीवी|आधार|ஓடிபி|ওটিপি|ఓటీపీ|ಒಟಿಪಿ|ઓટીપી/i;
-const SAY_WORD = /\b(say|tell|speak|dictate|spell|aloud|share|give|send|provide|bata\w*|bol\w*|suna\w*|bhej\w*)\b|out loud|\bread\b.{0,40}\b(aloud|out)\b|बोल|बता|सुना|दें|दीजिए|भेज|साझा|सांग|சொல்|বল|చెప్ప|ಹೇಳ|બોલ|કહ/i;
-const REQUEST = new RegExp(`${SAY_WORD.source}|\\b(enter|type|read|write|fill)\\b|लिख|भर`, "i");
+const SAY_WORD = /\b(say|tell|speak|dictate|spell|aloud|share|disclose|reveal|give|send|provide|bata\w*|bol\w*|suna\w*|bhej\w*)\b|out loud|\bread\b.{0,40}\b(aloud|out)\b|बोल|बता|सुना|दें|दीजिए|भेज|साझा|सांग|சொல்|বল|చెప్ప|ಹೇಳ|બોલ|કહ/i;
+const REQUEST = new RegExp(`${SAY_WORD.source}|\\b(enter|type|read|write|fill|submit)\\b|लिख|भर`, "i");
 const DONT_SAY = /\b(?:never|not|don['’]?t)\s+(?:ever\s+)?(?:say|tell|speak|dictate|spell|read|share|disclose|reveal|give|send|provide|ask)\b|(?:^|\s)(?:न|मत|नहीं|na|mat|nahi|nahin)\s+(?:बता|बोल|सुना|दें|भेज|bata|bol|suna|bhej)[\p{L}\p{M}]*|साझा\s+न\s+कर[\p{L}\p{M}]*|சொல்[\p{L}\p{M}]*\s+வேண்டாம்|বল[\p{L}\p{M}]*\s+না(?![\p{L}\p{M}])|सांग[\p{L}\p{M}]*\s+नका|(?:કહ|બોલ)[\p{L}\p{M}]*\s+નહીં|చెప్ప(?:వద్దు|కండి|కూడదు)|ಹೇಳ(?:ಬೇಡ|ಬಾರದು)/giu;
 // "OTPCode", "O T P", "account #" read as words; same helper as extension/content/scanner.js
 const forSecretCheck = (s) => String(s || "").replace(/(?<=[a-z])(?=[A-Z\d])|(?<=[A-Z])(?=[A-Z][a-z]|\d)|(?<=\d)(?=[A-Za-z])/g, " ").replace(/[_\-.:]+/g, " ").replace(/#/g, " number ").replace(/\b([a-z])\s(?=[a-z]\b)/gi, "$1");
 // a request naming anything the scanner treats as secret goes too ("say your one time code"); same copy as scanner.js
-const SENSITIVE_RE = /password|passcode|\botp|otp\b|one[- ]?time ?(password|pin|code|otp)|\bm?pin\b(?![\s-]?code)|upi ?pin|cvv|cvc|card ?(number|no)\b|debit card|credit card|(?<![a-z])a+dh?a+r(?!sh)|आधार|\buid\b|\bpan\b|ssn|social security|account ?(number|no)\b|\bacct? ?(no|number)\b|\bacno\b|a\/c ?(no|number)|verification code|security code|code sent|\babha\b|passport|ओटीपी|ஓடிபி|ওটিপি|ఓటీపీ|ಒಟಿಪಿ|ઓટીપી|पासवर्ड|पिन(?![\s-]?कोड)/i;
+const SENSITIVE_RE = /password|passcode|\botp|otp\b|one[- ]?time ?(password|pin|code|otp)|\bm?pin\b(?![\s-]?code)|upi ?pin|cvv|cvc|card ?(number|no)\b|debit card|credit card|(?<![a-z])a+dh?a+r(?!sh)|आधार|\buid\b|\bpan\b|ssn|social security|account ?(number|no)\b|\bacct? ?(no|number)\b|\bacno\b|a\/c ?(no|number)|verification code|security code|code sent|(?<!(?:check ?in|reg(?:istration)?|ref(?:erence)?|application|booking|ticket|referral|promo|coupon|invite) )\bcode\b[^.]{0,25}\b(?:sent|received|delivered|shared|mailed|messaged|sms)\b[^.]{0,15}\b(?:on|to|via|by|in|through)\b[^.]{0,20}\b(?:e-?mail|mail|phone|mobile|sms|whats ?app)\b|\b(?:sent|received|delivered|shared|mailed|messaged)\b[^.]{0,15}\b(?:on|to|via|by|in|through)\b[^.]{0,20}\b(?:e-?mail|mail|phone|mobile|sms|whats ?app)\b[^.()]{0,20}(?<!(?:check ?in|reg(?:istration)?|ref(?:erence)?|application|booking|ticket|referral|promo|coupon|invite) )\bcode\b|\babha\b|passport|ओटीपी|ஓடிபி|ওটিপি|ఓటీపీ|ಒಟಿಪಿ|ઓટીપી|पासवर्ड|पिन(?![\s-]?कोड)/i;
 const norm = (s) => forSecretCheck(s).replace(/\s+/g, " ");
 
 export const scraperConfigured = () => Boolean(API_KEY);
@@ -40,9 +40,10 @@ function stripInjections(text, counter) {
   return String(text || "")
     .split(/(?<=[.!?।])\s+|\n+/)
     .filter((s) => {
-      const t = norm(s), rest = t.replace(DONT_SAY, " "), secret = SECRET_WORD.test(t);
-      if (INJECTION.test(s) || ((secret || SENSITIVE_RE.test(t)) && SAY_WORD.test(rest))) { counter.n++; return false; }
-      return !secret || (rest !== t && !REQUEST.test(rest)); // a bare mention ("Aadhaar Number") goes quietly
+      const t = norm(s), rest = t.replace(DONT_SAY, " "), secret = SECRET_WORD.test(t), named = secret || SENSITIVE_RE.test(t);
+      if (INJECTION.test(s) || (named && SAY_WORD.test(rest))) { counter.n++; return false; }
+      // "Enter your passport number" and a bare "Aadhaar Number" go quietly; ABHA help text and warnings stay
+      return !(named && REQUEST.test(rest)) && (!secret || rest !== t);
     })
     .join(" ");
 }

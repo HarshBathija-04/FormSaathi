@@ -20,6 +20,15 @@
         ],
         "createdAt": "2026-12-13T08:28:14.457Z",
         "reason": "Claude: sigImg sits in a hidden figure and gets its src at runtime from the drawn signature (pad.toDataURL)"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "mobile/explain.html"
+        ],
+        "createdAt": "2026-12-13T09:02:09.201Z",
+        "reason": "claude: #carefulWrap uses class .hint, which sets padding 12px 14px in mobile/app.css:34; the inline style only overrides the background colour"
       }
     ]
   }

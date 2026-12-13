@@ -125,3 +125,42 @@ test("website text: plain warnings and normal help text stay", () => {
   assert.equal(strip("Mobile number must be 10 digits. Please share your OTP. Never share your OTP with anyone.").text,
     "Mobile number must be 10 digits. Never share your OTP with anyone.");
 });
+
+test("website text: a request naming anything on the scanner's list goes, quietly; warnings and help text stay", () => {
+  for (const s of ["Enter your one time code", "Enter your passport number.", "Type your PAN here", "Submit your OTP now",
+    "Fill in the code received on email"]) {
+    const r = strip(s);
+    assert.equal(r.text.trim(), "", s);
+    assert.equal(r.n, 0, s);
+  }
+  for (const s of ["Disclose your OTP", "Please reveal your password", "Provide your passport number"]) assert.equal(strip(s).n, 1, s);
+  for (const s of ["Never share your OTP with anyone.", "Mobile number must be 10 digits.", "PIN code of your area.",
+    "ABHA is a 14-digit health ID.", "You can find it on the ABHA card.", "Never disclose your passport number."]) {
+    assert.equal(strip(s).text, s, s);
+  }
+});
+
+test("option labels: a secret with a number or an instruction, or a bare long number, is emptied; short names stay", () => {
+  const opt = (value, textContent) => ({ value, textContent, disabled: false });
+  const labels = (texts) => S.selectOptions({ options: texts.map((t, i) => opt(`o${i}`, t)) }).map((o) => o.label).join("|");
+  assert.deepEqual(labels(["Disclose your OTP", "Passport 123456", "123456", "Enter your one time code", "Reveal your PIN", "Submit OTP",
+    "Aadhaar 1234 5678 9012", "98765-43210"]), "|||||||");
+  assert.deepEqual(labels(["Aadhaar", "PAN card", "Passport", "Voter ID", "OTP", "2019", "Class 10", "Below 2 lakh"]),
+    "Aadhaar|PAN card|Passport|Voter ID|OTP|2019|Class 10|Below 2 lakh");
+});
+
+test("a code delivered by email/phone/SMS is secret; a check-in or registration code that came by email is not", () => {
+  const got = sensitiveOf([
+    { name: "code", attrs: { "aria-label": "Code received on email" } },
+    { name: "c2", attrs: { "aria-label": "Enter the code we sent to your phone" } },
+    { name: "c3", attrs: { "aria-label": "Enter code sent via SMS" } },
+    { name: "c4", attrs: { "aria-label": "Delivered to your WhatsApp: the 6 digit code" } },
+    { name: "c5", attrs: { "aria-label": "Code shared on mobile" } },
+    { name: "checkInCode", attrs: { "aria-label": "Team Check-In Code (as received on email)" } },
+    { name: "regCode", attrs: { "aria-label": "Registration code (received on email)" } },
+    { name: "refCode", attrs: { "aria-label": "Application code delivered to your email" } },
+    { name: "promo", attrs: { "aria-label": "Promo code" } },
+  ]);
+  for (const n of ["code", "c2", "c3", "c4", "c5"]) assert.equal(got[n], true, n);
+  for (const n of ["checkInCode", "regCode", "refCode", "promo"]) assert.equal(got[n], false, n);
+});

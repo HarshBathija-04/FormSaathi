@@ -46,18 +46,18 @@ test("mobile: forSecretCheck is the same line in app.js and the extension's scan
 
 // app.js run against a tiny fake form: returns what Submit would hand to the result page, and the phone's storage
 const KEY = "formsaathi.draft.Test form";
-function runApp(fields, draft) {
+function runApp(fields, draft, { dataset = {}, session = {} } = {}) {
   const store = (init) => { const m = new Map(Object.entries(init)); return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
   const elements = fields.map(({ label, ...o }) => ({ tagName: "INPUT", type: "text", id: "", value: "x", placeholder: "", autocomplete: "", disabled: false, checked: false,
     labels: label ? [{ textContent: label }] : [], closest: () => null, getAttribute: () => null, dispatchEvent() {}, ...o }));
   const node = () => ({ style: {}, append() {}, before() {}, remove() {}, querySelectorAll: () => [{}, {}] });
   let submit;
-  const form = { dataset: {}, elements, reportValidity: () => true, before() {}, append() {}, addEventListener: (t, f) => { submit = f; },
+  const form = { dataset, elements, reportValidity: () => true, before() {}, append() {}, addEventListener: (t, f) => { submit = f; },
     querySelectorAll: (s) => elements.filter((e) => e.name === s.match(/^\[name="(.*)"\]$/)?.[1]), querySelector: (s) => form.querySelectorAll(s)[0] || null };
-  const sessionStorage = store({}), localStorage = store(draft ? { [KEY]: JSON.stringify(draft) } : {});
+  const sessionStorage = store(session), localStorage = store(draft ? { [KEY]: JSON.stringify(draft) } : {});
   vm.runInNewContext(read("mobile/app.js"), { window: {}, navigator: {}, sessionStorage, localStorage, location: { pathname: "/app/bank", href: "" }, CSS: { escape: (s) => s }, addEventListener() {},
     document: { documentElement: { classList: { add() {} } }, querySelector: (s) => (s === "form" ? form : null), createElement: node, body: { appendChild() {}, append() {} }, head: { appendChild() {} } } });
-  return { filled: () => { submit({ preventDefault() {} }); return JSON.parse(sessionStorage.getItem("formsaathi.filled")); }, draft: () => localStorage.getItem(KEY) };
+  return { filled: () => { submit({ preventDefault() {} }); return JSON.parse(sessionStorage.getItem("formsaathi.filled")); }, draft: () => localStorage.getItem(KEY), session: sessionStorage };
 }
 
 test("mobile: identifiers and labels like AccountNumber, OTPCode, otp1, acctno, 'Bank account #', 'Enter O T P' never leave the form", () => {
@@ -110,11 +110,11 @@ const pageDom = (hiddenIds) => {
   return { $, document: { getElementById: $, querySelector: () => fakeEl(), createElement: (tag) => Object.assign(fakeEl(), { tag }) } };
 };
 
-async function runDone(filled) {
+async function runDone(filled, session = {}) {
   const { $, document } = pageDom(["sigFig", "sigBox", "partial"]);
   const blobs = [];
   vm.runInNewContext(inline("mobile/done.html"), { document, fetch: fetchStub, crypto: globalThis.crypto, TextEncoder, setTimeout, devicePixelRatio: 1, addEventListener() {},
-    sessionStorage: { getItem: (k) => (k === "formsaathi.filled" ? JSON.stringify(filled) : null) },
+    sessionStorage: { getItem: (k) => (k === "formsaathi.filled" ? JSON.stringify(filled) : session[k] ?? null), removeItem: (k) => delete session[k] },
     Blob: class { constructor(p) { blobs.push(p.join("")); } }, URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} } });
   await settle();
   return { $, download: async () => { await $("dl").onclick(); return JSON.parse(blobs.at(-1)); } };
@@ -123,6 +123,7 @@ async function verdictFor(file) {
   const { $, document } = pageDom(["verdict", "doc", "partial", "sigFig"]);
   vm.runInNewContext(inline("mobile/verify.html"), { document, fetch: fetchStub, crypto: globalThis.crypto, TextEncoder, sessionStorage: { getItem: () => null } });
   await $("file").onchange({ target: { value: "", files: [{ text: async () => JSON.stringify(file) }] } });
+  verdictFor.when = $("when").textContent;
   return $("verdict").textContent;
 }
 
@@ -169,4 +170,51 @@ test("mobile: copies signed before v2 still verify, but not with the signature i
   // the old fingerprint can't tell these apart, so the page refuses them
   assert.match(await verdictFor({ ...withImg, answers: [...answers, ["Signature image", IMG]], signatureImage: null }), /isn’t a FormSaathi signed copy/);
   assert.match(await verdictFor({ ...legacy("Test form", [...answers, ["Signature image", IMG]]), signatureImage: IMG }), /isn’t a FormSaathi signed copy/);
+  // an old copy with no key id still verifies; one naming another key does not
+  const { keyId, ...noKey } = legacy("Test form", answers);
+  assert.match(await verdictFor(noKey), /^✅/);
+  assert.match(await verdictFor({ ...noKey, keyId: "other" }), /^❌ Not genuine/);
+});
+
+test("mobile: the verify page shows FormSaathi's own key id and refuses a v2 copy naming another or none", async () => {
+  const file = await (await runDone([["form", "Test form"], ["Full name", "Asha"]])).download();
+  assert.match(await verdictFor(file), /^✅ Unchanged/);
+  assert.ok(verdictFor.when.endsWith("key " + verify({}).keyId), verdictFor.when);
+  assert.match(await verdictFor({ ...file, keyId: "other" }), /^❌ Not genuine/);
+  assert.ok(!verdictFor.when.includes("other"), "the file's claimed key is not shown as FormSaathi's");
+  const { keyId, ...noKey } = file;
+  assert.match(await verdictFor(noKey), /isn’t a FormSaathi signed copy/);
+});
+
+test("mobile: a scanned form's signature box goes to the result page with the answers; another form clears it", () => {
+  const fields = [{ name: "form", type: "hidden", value: "Test form" }, { name: "full_name" }];
+  const scanned = runApp(fields, null, { dataset: { sign: "required" } });
+  scanned.filled();
+  assert.equal(scanned.session.getItem("formsaathi.sign"), "required");
+  const other = runApp(fields, null, { session: { "formsaathi.sign": "required" } });
+  other.filled();
+  assert.equal(other.session.getItem("formsaathi.sign"), null);
+});
+
+test("mobile: a required signature not drawn yet keeps the copy partial; once drawn it is signed whole", async () => {
+  const session = { "formsaathi.sign": "required" };
+  const done = await runDone([["form", "Test form"], ["Full name", "Asha"]], session);
+  assert.equal(done.$("partial").hidden, false, "partial warning shown");
+  assert.match(done.$("partial").textContent, /signature/);
+  assert.match(done.$("dl").textContent, /signature is still needed/);
+  const unsigned = await done.download();
+  assert.equal(unsigned.partial, true);
+  assert.equal(unsigned.signatureImage, null);
+  assert.match(await verdictFor(unsigned), /^✅ .*PARTLY FILLED/);
+  done.$("pad").onpointerdown({ pointerId: 1, clientX: 1, clientY: 1 }); done.$("pad").onpointermove({ clientX: 9, clientY: 9 });
+  await done.$("padAdd").onclick();
+  assert.equal(done.$("partial").hidden, true);
+  assert.equal(done.$("dl").textContent, "Download signed copy");
+  const full = await done.download();
+  assert.equal(full.partial, false);
+  assert.equal(full.signatureImage, IMG);
+  assert.match(await verdictFor(full), /^✅ Unchanged since .*: these are the exact answers/);
+  // "Fill another form" forgets this form's signature box
+  done.$("again").onclick();
+  assert.equal(session["formsaathi.sign"], undefined);
 });

@@ -212,3 +212,54 @@ test("findSubmit skips Send OTP, hidden and disabled buttons, even explicit subm
   ({ form, btns } = fakeForm([{ textContent: " ", aria: "Resend code" }, { textContent: "Next", type: "button" }]));
   assert.equal(S.findSubmit(form), null);
 });
+
+test("a money PIN said glued, spaced or camel-cased is a secret on the PIN-code question; plain postal answers are not", () => {
+  for (const s of ["U P I ka pin 123456", "my cardpin is 123456", "my UPIpin is 123456", "U P I ka pin 302017", "pin 302017 for my phone"]) {
+    assert.equal(secretSaid(s, PIN), true, s);
+  }
+  for (const s of ["pin 302017", "mera pin code 302017 hai", "302017", "my pin code is 302017", "मेरा पिन कोड 302017 है"]) {
+    assert.equal(secretSaid(s, PIN), false, s);
+  }
+  for (const s of ["my cardpin is 123456", "my UPIpin is 123456"]) assert.equal(secretSaid(s, NAME), true, s);
+  for (const s of ["UPI ka PIN 123456", "my cardpin is 123456", "my UPIpin is 123456", "U P I ka pin 123456"]) assert.ok(!maskSecrets(s).includes("123456"), s);
+});
+
+test("half-heard words on screen never show a money PIN", async () => {
+  const st = ctx.FS.agent.state;
+  const shown = [];
+  Object.assign(ctx.FS.ui, { heard: (t) => shown.push(String(t)), quick() {}, say() {}, summary() {}, note() {}, badges() {}, isOpen: () => true });
+  for (const kind of ["pincode", "name"]) {
+    Object.assign(ctx.FS.voice, { abort() {}, stopSpeaking() {}, speak: async () => {}, micPermission: async () => "granted",
+      listen: async (_, o) => { for (const x of ["UPI", "UPI ka PIN", "UPI ka PIN 123", "UPI ka PIN 123456"]) o.onInterim(x); st.paused = true; return { text: "" }; } });
+    Object.assign(st, { lang: "en", fields: [fakeField({ kind, label: kind })], idx: 0, mode: "ask", paused: false, _listening: false, talk: [] });
+    shown.length = 0;
+    await ctx.FS.agent.handlers.onMic();
+    assert.ok(shown.length > 0, kind);
+    assert.ok(shown.every((t) => !/\d/.test(t)), `${kind}: ${shown.join(" | ")}`);
+  }
+  st.paused = false;
+});
+
+test("the on-screen Submit button only asks; nothing is submitted until a clear yes, spoken or typed", async () => {
+  const st = ctx.FS.agent.state;
+  const said = [];
+  ctx.FS.api = { ...ctx.FS.api, converse: undefined };
+  Object.assign(ctx.FS.ui, { heard() {}, quick() {}, say: (t) => said.push(String(t)), summary() {}, note() {}, badges() {} });
+  Object.assign(ctx.FS.voice, { abort() {}, stopSpeaking() {}, speak: async () => {}, micPermission: async () => "denied" });
+  let clicks = 0;
+  Object.assign(st, { lang: "en", fields: [], submitBtn: { click: () => clicks++ }, mode: "review", paused: false });
+  await ctx.FS.agent.handlers.onSubmit();
+  assert.equal(st.mode, "review");
+  assert.equal(clicks, 0);
+  assert.ok(said.includes(ctx.FS.i18n.t("en", "submitAsk")), said.join(" | "));
+  for (const s of ["submit?", "theek hai", "✓", "ok submit"]) {
+    ctx.FS.agent.handlers.onSend(s);
+    await new Promise((r) => setTimeout(r, 10)); // onSend does not return handle()'s promise
+    assert.equal(clicks, 0, s);
+    st.mode = "review";
+  }
+  ctx.FS.agent.handlers.onSend("haan"); // typed in the panel's text box
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(clicks, 1);
+  st.submitBtn = null;
+});

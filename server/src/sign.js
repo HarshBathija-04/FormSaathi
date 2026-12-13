@@ -23,10 +23,14 @@ export function sign(body) {
   return { hash, t, sig, keyId };
 }
 
+// keyId is always returned: it is the server's own key, which the verify page compares with the one a file names
 export function verify(body) {
   const hash = String(body?.hash || ""), t = String(body?.t || ""), sig = String(body?.sig || "");
-  if (!HASH.test(hash) || !t || !/^[A-Za-z0-9_-]{40,200}$/.test(sig)) return { valid: false };
+  // only the one canonical spelling of a 64-byte Ed25519 signature: the last of 86 characters has 4 spare bits,
+  // so other spellings decode to the same bytes and would let a changed file still "verify"
+  const raw = /^[A-Za-z0-9_-]{86}$/.test(sig) ? Buffer.from(sig, "base64url") : null;
+  if (!HASH.test(hash) || !t || raw?.length !== 64 || raw.toString("base64url") !== sig) return { valid: false, keyId };
   let valid = false;
-  try { valid = crypto.verify(null, Buffer.from(`${hash}.${t}`), publicKey, Buffer.from(sig, "base64url")); } catch {}
+  try { valid = crypto.verify(null, Buffer.from(`${hash}.${t}`), publicKey, raw); } catch {}
   return { valid, keyId };
 }

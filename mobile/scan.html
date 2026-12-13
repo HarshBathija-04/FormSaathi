@@ -106,8 +106,10 @@
     form.noValidate = true;
     const add = (tag, props, parent = form) => parent.appendChild(Object.assign(document.createElement(tag), props));
     add("input", { type: "hidden", name: "form", value: title });
-    // a signature can't be spoken or typed: it is shown here and drawn with a finger on the result page
-    sessionStorage.setItem("formsaathi.sign", fields.some((f) => f.kind === "signature") ? "1" : "0");
+    // a signature can't be spoken or typed: it is shown here and drawn with a finger on the result page;
+    // app.js hands "required" (or "1") to the result page with the answers, which keeps the copy partial until it is drawn
+    const sigs = fields.filter((f) => f.kind === "signature");
+    if (sigs.length) form.dataset.sign = sigs.some((f) => f.required) ? "required" : "1";
     fields.forEach((f, i) => {
       const id = "q" + i, name = f.label, star = f.required ? " *" : "";
       if (f.kind === "signature") return add("p", { className: "hint", textContent: `✍️ ${f.label}${star}: you sign with your finger on the next page.` });

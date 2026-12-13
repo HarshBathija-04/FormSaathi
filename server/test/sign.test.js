@@ -13,6 +13,20 @@ test("signature: a signed fingerprint verifies; a changed fingerprint, time or s
   assert.equal(sign({ hash: "not a hash" }).error, "bad-hash");
 });
 
+test("signature: only the canonical 86-character spelling of the 64-byte signature verifies", () => {
+  const s = sign({ hash: h });
+  const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  // the last character's lowest bit is padding: flipping it spells the same 64 bytes differently
+  const twin = s.sig.slice(0, -1) + B64[B64.indexOf(s.sig.at(-1)) ^ 1];
+  assert.deepEqual(Buffer.from(twin, "base64url"), Buffer.from(s.sig, "base64url"));
+  assert.equal(verify({ ...s, sig: twin }).valid, false);
+  assert.equal(verify({ ...s, sig: s.sig.slice(0, -1) }).valid, false);
+  assert.equal(verify({ ...s, sig: s.sig + "A" }).valid, false);
+  assert.equal(verify({ ...s, sig: s.sig + "=" }).valid, false);
+  assert.deepEqual(verify(s), { valid: true, keyId: s.keyId });
+  assert.equal(verify({ ...s, sig: twin }).keyId, s.keyId); // the server's own key id, valid or not
+});
+
 test("explain: model output is cleaned and capped", () => {
   const out = checkExplain({ title: "<i>Bill</i>", summary: "x", points: Array(20).fill("p"), todo: "nope" });
   assert.equal(out.title, "i Bill /i");

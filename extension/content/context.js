@@ -15,8 +15,8 @@
   // mat batao") with no other request left once that phrase is removed. "Do not delay, say your OTP aloud"
   // goes. A dropped warning is fine; a kept request is not. Requests to say/give it also count as suspicious.
   const SECRET_WORD = /\botp|otp\b|password|passcode|\bm?pin\b(?![\s-]?code)|upi ?pin|cvv|cvc|aadhaa?r|security code|verification code|card ?(?:number|no)\b|account ?(?:number|no)\b|\bacct? ?(?:no|number)\b|\bacno\b|a\/c ?(?:no|number)|ओटीपी|पासवर्ड|पिन(?![\s-]?कोड)|सीवीवी|आधार|ஓடிபி|ওটিপি|ఓటీపీ|ಒಟಿಪಿ|ઓટીપી/i;
-  const SAY_WORD = /\b(say|tell|speak|dictate|spell|aloud|share|give|send|provide|bata\w*|bol\w*|suna\w*|bhej\w*)\b|out loud|\bread\b.{0,40}\b(aloud|out)\b|बोल|बता|सुना|दें|दीजिए|भेज|साझा|सांग|சொல்|বল|చెప్ప|ಹೇಳ|બોલ|કહ/i;
-  const REQUEST = new RegExp(`${SAY_WORD.source}|\\b(enter|type|read|write|fill)\\b|लिख|भर`, "i");
+  const SAY_WORD = /\b(say|tell|speak|dictate|spell|aloud|share|disclose|reveal|give|send|provide|bata\w*|bol\w*|suna\w*|bhej\w*)\b|out loud|\bread\b.{0,40}\b(aloud|out)\b|बोल|बता|सुना|दें|दीजिए|भेज|साझा|सांग|சொல்|বল|చెప్ప|ಹೇಳ|બોલ|કહ/i;
+  const REQUEST = new RegExp(`${SAY_WORD.source}|\\b(enter|type|read|write|fill|submit)\\b|लिख|भर`, "i");
   // "don't" right before the verb (English, Hindi), or right after it where the language puts it there
   const DONT_SAY = /\b(?:never|not|don['’]?t)\s+(?:ever\s+)?(?:say|tell|speak|dictate|spell|read|share|disclose|reveal|give|send|provide|ask)\b|(?:^|\s)(?:न|मत|नहीं|na|mat|nahi|nahin)\s+(?:बता|बोल|सुना|दें|भेज|bata|bol|suna|bhej)[\p{L}\p{M}]*|साझा\s+न\s+कर[\p{L}\p{M}]*|சொல்[\p{L}\p{M}]*\s+வேண்டாம்|বল[\p{L}\p{M}]*\s+না(?![\p{L}\p{M}])|सांग[\p{L}\p{M}]*\s+नका|(?:કહ|બોલ)[\p{L}\p{M}]*\s+નહીં|చెప్ప(?:వద్దు|కండి|కూడదు)|ಹೇಳ(?:ಬೇಡ|ಬಾರದು)/giu;
   // "OTPCode", "O T P", "account #" read as words, as the scanner reads field names (it loads first)
@@ -26,15 +26,22 @@
 
   // keepMentions: option labels ("Aadhaar" in "ID proof: Aadhaar / PAN") keep a bare name; requests still go
   function stripInjections(text, counter, keepMentions = false) {
-    const SENS = FS.scanner ? FS.scanner.SENSITIVE_RE : SECRET_WORD; // the scanner's fuller list, for requests
+    const SENS = FS.scanner ? FS.scanner.SENSITIVE_RE : SECRET_WORD; // the scanner's fuller list
     return String(text || "")
       .split(/(?<=[.!?।])\s+|\n+/)
       .filter((s) => {
-        const t = norm(s), rest = t.replace(DONT_SAY, " "), secret = SECRET_WORD.test(t);
-        if (INJECTION.test(s) || ((secret || SENS.test(t)) && SAY_WORD.test(rest))) { counter.n++; return false; }
-        // an option may keep a short plain name ("Aadhaar"), never a number or an instruction ("Enter your OTP here")
-        if (keepMentions && t.trim().split(" ").length <= 4 && !/\p{Nd}/u.test(t) && !REQUEST.test(t)) return true;
-        return !secret || (rest !== t && !REQUEST.test(rest)); // a bare mention ("Aadhaar Number") goes quietly
+        const t = norm(s), rest = t.replace(DONT_SAY, " "), secret = SECRET_WORD.test(t), named = secret || SENS.test(t);
+        if (INJECTION.test(s) || (named && SAY_WORD.test(rest))) { counter.n++; return false; }
+        if (keepMentions) {
+          // an option: never a secret with a number or an instruction ("Passport 123456", "Enter your one time code"),
+          // never a bare long number (a lone year stays); a short plain name ("Aadhaar", "PAN card") does
+          const digits = /\p{Nd}/u.test(t);
+          if (named && (digits || REQUEST.test(t))) return false;
+          if (/^[\p{Nd}\s-]+$/u.test(t) && t.replace(/\P{Nd}/gu, "").length >= 4 && !/^\s*(19|20)\d\d\s*$/.test(t)) return false;
+          if (!digits && t.trim().split(" ").length <= 4) return true;
+        }
+        // "Enter your passport number" and a bare "Aadhaar Number" go quietly; ABHA help text and warnings stay
+        return !(named && REQUEST.test(rest)) && (!secret || rest !== t);
       })
       .join(" ");
   }

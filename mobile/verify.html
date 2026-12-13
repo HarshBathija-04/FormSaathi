@@ -34,7 +34,7 @@
   // every part the page reads or hashes has the shape the result page writes; anything else is refused
   const valid = (f) => f?.formsaathi === "signed-form-v1" && str(f.title) && Array.isArray(f.answers) &&
     f.answers.every((p) => Array.isArray(p) && p.length === 2 && p.every(str)) && /^[a-f0-9]{64}$/.test(f.hash) &&
-    str(f.t) && !isNaN(Date.parse(f.t)) && str(f.sig) && f.sig.length > 0 && (f.keyId == null || str(f.keyId)) &&
+    str(f.t) && !isNaN(Date.parse(f.t)) && str(f.sig) && f.sig.length > 0 && (f.v === 2 ? str(f.keyId) : f.keyId == null || str(f.keyId)) &&
     (f.signatureImage == null || (str(f.signatureImage) && PNG.test(f.signatureImage))) && (f.partial == null || typeof f.partial === "boolean") &&
     (f.v === 2 || (f.v === undefined && !f.answers.some(([q]) => q.trim() === "Signature image")));
   // Copies signed before v2 hashed the drawn signature as a last ["Signature image", …] answer, so a changed file could
@@ -64,7 +64,7 @@
     try {
       // show what the file says, as text only
       $("title").textContent = f.title;
-      $("when").textContent = "Signed on " + new Date(f.t).toLocaleString() + " · key " + (f.keyId || "?");
+      $("when").textContent = "Signed on " + new Date(f.t).toLocaleString();
       $("out").replaceChildren(...f.answers.flatMap(([q, a]) => [Object.assign(document.createElement("dt"), { textContent: q }), Object.assign(document.createElement("dd"), { textContent: a })]));
       $("partial").hidden = f.partial !== true;
       $("sigFig").hidden = !f.signatureImage;
@@ -76,6 +76,9 @@
       say("Checking the signature…");
       const r = await fetch("/api/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hash, t: f.t, sig: f.sig }) }).then((x) => x.json()).catch(() => ({}));
       if (r.valid === undefined) return say("Couldn’t reach FormSaathi to check the signature. Try again.");
+      // the key id in the file is only a claim: show FormSaathi's own, and refuse a file naming another (v2 copies must name it)
+      $("when").textContent = "Signed on " + new Date(f.t).toLocaleString() + " · key " + r.keyId;
+      if (f.keyId !== r.keyId && (f.v === 2 || f.keyId != null)) return say("❌ Not genuine: this copy names a different signing key than FormSaathi’s.", false);
       // anyone can have any text signed, so the signature proves "unchanged since this time", never who wrote it or that it is true
       const when = new Date(f.t).toLocaleString();
       say(r.valid ? (f.partial ? `✅ Unchanged since ${when}, but PARTLY FILLED: not the complete form.` : `✅ Unchanged since ${when}: these are the exact answers FormSaathi signed then.`) + " The signature does not prove who filled it or that the answers are true." :"❌ Not genuine: the signature doesn’t match. It was changed, or signed with a different key.", r.valid);

@@ -31,14 +31,17 @@
     <div class="sigbtns"><button class="btn alt" id="check">Check signature</button><button class="btn alt" id="tamper">Try changing an answer</button></div>
     <p id="verdict" style="font-weight:700;margin:10px 0 0" aria-live="polite"></p>
   </section>
-  <button class="btn" onclick="print()">Print or save as PDF</button>
-  <a class="btn alt" href="/app/">Fill another form</a>
+  <button class="btn" id="pdf" type="button">Download PDF</button>
+  <button class="btn alt" onclick="print()">Print</button>
+  <a class="btn alt" id="again" href="/app/">Fill another form</a>
 </main>
 <script>
+  const $ = (id) => document.getElementById(id);
   const q = JSON.parse(sessionStorage.getItem("formsaathi.filled") || "[]");
   document.getElementById("title").textContent = (q.find(([k]) => k === "form") || [, "Form"])[1];
-  // the scanned paper form had a signature box: say so on the pad
-  if (sessionStorage.getItem("formsaathi.sign") === "1") document.querySelector("#padBox b").textContent = "✍️ This form needs your signature: sign with your finger";
+  // the scanned paper form had a signature box ("required" if it must be signed): say so on the pad
+  const SIGN = sessionStorage.getItem("formsaathi.sign");
+  if (SIGN === "1" || SIGN === "required") document.querySelector("#padBox b").textContent = "✍️ This form needs your signature: sign with your finger";
   const out = document.getElementById("out");
   for (const [k, v] of q) {
     if (k === "form" || !v) continue;
@@ -48,16 +51,16 @@
   }
   if (!q.length) out.textContent = "Nothing filled yet.";
   const PARTIAL = sessionStorage.getItem("formsaathi.partial") === "1";
-  if (PARTIAL) document.getElementById("partial").hidden = false;
+  // a required signature not drawn yet: the copy is only partly done until it is
+  const needSig = () => SIGN === "required" && $("sigFig").hidden;
 
   // Fingerprint = SHA-256 of exactly what is printed (title, then each question and answer). Only the
   // fingerprint goes to the server to be signed; the answers never leave this phone.
-  const $ = (id) => document.getElementById(id);
   const answers = () => [...out.querySelectorAll("dt")].map((dt) => [dt.textContent.trim(), dt.nextElementSibling.textContent.trim()]);
   // v2: the drawn signature and "partly filled" have their own fields, so neither can pose as an answer or hide in one.
   // Same line in verify.html (server/test/mobile.test.js keeps the two in step).
   const payloadV2 = (f) => JSON.stringify({ v: 2, title: f.title, answers: f.answers, signatureImage: f.signatureImage || null, partial: !!f.partial });
-  const doc = () => ({ v: 2, title: $("title").textContent.trim(), answers: answers(), signatureImage: $("sigFig").hidden ? null : $("sigImg").src, partial: PARTIAL });
+  const doc = () => ({ v: 2, title: $("title").textContent.trim(), answers: answers(), signatureImage: $("sigFig").hidden ? null : $("sigImg").src, partial: PARTIAL || needSig() });
   async function fingerprint() {
     const bytes = new TextEncoder().encode(payloadV2(doc()));
     return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -69,6 +72,9 @@
     signed = null;
     $("sigBox").hidden = true;
     $("dl").disabled = true;
+    $("partial").hidden = !(PARTIAL || needSig());
+    $("partial").textContent = needSig() ? "Partly filled: this form still needs your signature. Sign with your finger above, then download." : "Partly filled: this is not the complete form yet.";
+    $("dl").textContent = needSig() ? "Download copy (your signature is still needed)" : "Download signed copy";
     if (!q.length || !crypto.subtle) return;
     try {
       const hash = await fingerprint();
@@ -131,12 +137,80 @@
     $("verdict").textContent = "Change any answer, then tap Check signature.";
     $("verdict").style.color = "";
   };
+  // A real PDF made on this phone: some phones' print screen has no "Save as PDF". Each A4 page is drawn
+  // as an image, so Hindi, Tamil or any script comes out as the phone shows it. Nothing is sent anywhere.
+  async function makePdf() {
+    const W = 1240, H = 1754, M = 100, pages = []; // A4 at 150 dpi
+    let c, y;
+    const page = () => { c = Object.assign(document.createElement("canvas"), { width: W, height: H }).getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); c.textBaseline = "top"; pages.push(c.canvas); y = M; };
+    const write = (text, size, { bold = false, color = "#1A1A1A", gap = 0 } = {}) => {
+      const font = `${bold ? 700 : 400} ${size}px system-ui, sans-serif`;
+      c.font = font;
+      // very long words (the fingerprint, the signature) are cut to fit the line
+      const words = String(text).split(/\s+/).flatMap((w) => w.match(/.{1,40}/gu) || []);
+      let line = "";
+      const flush = () => { if (y + size * 1.4 > H - M) page(); c.font = font; c.fillStyle = color; c.fillText(line, M, y); y += size * 1.4; line = ""; };
+      for (const w of words) { const t = line ? line + " " + w : w; if (line && c.measureText(t).width > W - 2 * M) { flush(); line = w; } else line = t; }
+      if (line) flush();
+      y += gap;
+    };
+    page();
+    write($("title").textContent.trim(), 44, { bold: true, gap: 20 });
+    if (PARTIAL || needSig()) write($("partial").textContent, 26, { bold: true, color: "#B42318", gap: 16 });
+    for (const [k, v] of answers()) { write(k, 22, { color: "#6B6B6B" }); write(v, 30, { gap: 18 }); }
+    if (!$("sigFig").hidden) {
+      const img = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = $("sigImg").src; });
+      if (img) {
+        const w = Math.min(500, img.width), h = img.height * w / img.width;
+        if (y + h + 60 > H - M) page();
+        c.drawImage(img, M, y + 10, w, h); y += h + 20;
+        write("Signature of applicant", 22, { color: "#6B6B6B", gap: 20 });
+      }
+    }
+    if (signed?.sig && !$("sigBox").hidden) {
+      write("Digitally signed by FormSaathi", 24, { bold: true });
+      write(`Fingerprint (SHA-256): ${signed.hash}`, 20);
+      write(`Signed on: ${new Date(signed.t).toLocaleString()} · Key: ${signed.keyId}`, 20);
+      write(`Signature: ${signed.sig}`, 20);
+    }
+    // the smallest valid PDF: one JPEG image per page, drawn to fill an A4 page
+    const jpegs = await Promise.all(pages.map((cv) => new Promise((ok) => cv.toBlob((b) => b.arrayBuffer().then((a) => ok(new Uint8Array(a))), "image/jpeg", 0.85))));
+    const enc = new TextEncoder(), parts = [], offsets = [];
+    let len = 0;
+    const put = (x) => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
+    const obj = (n, ...body) => { offsets[n] = len; put(`${n} 0 obj\n`); body.forEach(put); put("\nendobj\n"); };
+    const n = pages.length, pageIds = pages.map((_, i) => 3 + i * 3);
+    put("%PDF-1.4\n");
+    obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    obj(2, `<< /Type /Pages /Count ${n} /Kids [${pageIds.map((p) => `${p} 0 R`).join(" ")}] >>`);
+    jpegs.forEach((jpg, i) => {
+      const p = pageIds[i], draw = "q 595.28 0 0 841.89 0 0 cm /Im0 Do Q";
+      obj(p, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ${p + 2} 0 R >> >> /Contents ${p + 1} 0 R >>`);
+      obj(p + 1, `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
+      obj(p + 2, `<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`, jpg, "\nendstream");
+    });
+    const xref = len, count = 3 + n * 3;
+    put(`xref\n0 ${count}\n0000000000 65535 f \n${offsets.slice(1, count).map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`);
+    put(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    return new Blob(parts, { type: "application/pdf" });
+  }
+  $("pdf").onclick = async () => {
+    $("pdf").disabled = true;
+    try {
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await makePdf()),
+        download: `FormSaathi-${$("title").textContent.trim().replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 40)}.pdf` });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } finally { $("pdf").disabled = false; }
+  };
+  // another form starts with no signature box of this one
+  $("again").onclick = () => sessionStorage.removeItem("formsaathi.sign");
   // kiosk: once printed (Chrome started with --kiosk-printing prints with no dialog), wipe this
   // person's answers and go back to the start screen for the next person
   if (sessionStorage.getItem("formsaathi.kiosk") === "1") {
-    const next = () => { sessionStorage.removeItem("formsaathi.filled"); location.href = "/app/kiosk"; };
-    document.querySelector('a.btn').href = "/app/kiosk";
-    document.querySelector('a.btn').onclick = (e) => { e.preventDefault(); next(); };
+    const next = () => { sessionStorage.removeItem("formsaathi.filled"); sessionStorage.removeItem("formsaathi.sign"); location.href = "/app/kiosk"; };
+    $("again").href = "/app/kiosk";
+    $("again").onclick = (e) => { e.preventDefault(); next(); };
     if (q.length) addEventListener("afterprint", () => setTimeout(next, 15000)); // printed after they sign, when they tap Print
   }
 </script>

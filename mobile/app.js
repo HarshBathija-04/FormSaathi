@@ -7,7 +7,7 @@ if (KIOSK) {
   document.documentElement.classList.add("kiosk");
   // someone walked away: after 2 idle minutes, wipe their answers and go back to the start screen
   let idle;
-  const reset = () => { clearTimeout(idle); idle = setTimeout(() => { sessionStorage.removeItem("formsaathi.filled"); location.href = "/app/kiosk"; }, 120000); };
+  const reset = () => { clearTimeout(idle); idle = setTimeout(() => { sessionStorage.removeItem("formsaathi.filled"); sessionStorage.removeItem("formsaathi.sign"); location.href = "/app/kiosk"; }, 120000); };
   // "input" too: voice answers fill fields with no touch or key, and must not count as idle
   ["pointerdown", "keydown", "input"].forEach((e) => addEventListener(e, reset, true));
   if (!/\/kiosk$/.test(location.pathname)) reset();
@@ -18,11 +18,14 @@ function startAssistant() {
   const form = document.querySelector("form");
   if (!form || form.dataset.fs) return;
   form.dataset.fs = "1";
+  // a scanned form's signature box (scan.html sets data-sign) goes with the answers; any other form clears an older one
+  const carrySign = () => (form.dataset.sign ? sessionStorage.setItem("formsaathi.sign", form.dataset.sign) : sessionStorage.removeItem("formsaathi.sign"));
   // answers go to the result page through this tab's memory only: never in a URL, a log or a cache
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     if (!form.reportValidity()) return;
     sessionStorage.setItem("formsaathi.filled", JSON.stringify(entries()));
+    carrySign();
     sessionStorage.removeItem("formsaathi.partial");
     localStorage.removeItem(key); // a finished form needs no draft
     location.href = "/app/done";
@@ -31,7 +34,7 @@ function startAssistant() {
   // Secrets are never written to a draft or printed early: the person types those at the very end.
   // Copy of FS.scanner.SENSITIVE_RE (extension/content/scanner.js), which loads later or not at all
   // offline; server/test/mobile.test.js keeps the two in step.
-  const SENSITIVE_RE = /password|passcode|\botp|otp\b|one[- ]?time ?(password|pin|code|otp)|\bm?pin\b(?![\s-]?code)|upi ?pin|cvv|cvc|card ?(number|no)\b|debit card|credit card|(?<![a-z])a+dh?a+r(?!sh)|आधार|\buid\b|\bpan\b|ssn|social security|account ?(number|no)\b|\bacct? ?(no|number)\b|\bacno\b|a\/c ?(no|number)|verification code|security code|code sent|\babha\b|passport|ओटीपी|ஓடிபி|ওটিপি|ఓటీపీ|ಒಟಿಪಿ|ઓટીપી|पासवर्ड|पिन(?![\s-]?कोड)/i;
+  const SENSITIVE_RE = /password|passcode|\botp|otp\b|one[- ]?time ?(password|pin|code|otp)|\bm?pin\b(?![\s-]?code)|upi ?pin|cvv|cvc|card ?(number|no)\b|debit card|credit card|(?<![a-z])a+dh?a+r(?!sh)|आधार|\buid\b|\bpan\b|ssn|social security|account ?(number|no)\b|\bacct? ?(no|number)\b|\bacno\b|a\/c ?(no|number)|verification code|security code|code sent|(?<!(?:check ?in|reg(?:istration)?|ref(?:erence)?|application|booking|ticket|referral|promo|coupon|invite) )\bcode\b[^.]{0,25}\b(?:sent|received|delivered|shared|mailed|messaged|sms)\b[^.]{0,15}\b(?:on|to|via|by|in|through)\b[^.]{0,20}\b(?:e-?mail|mail|phone|mobile|sms|whats ?app)\b|\b(?:sent|received|delivered|shared|mailed|messaged)\b[^.]{0,15}\b(?:on|to|via|by|in|through)\b[^.]{0,20}\b(?:e-?mail|mail|phone|mobile|sms|whats ?app)\b[^.()]{0,20}(?<!(?:check ?in|reg(?:istration)?|ref(?:erence)?|application|booking|ticket|referral|promo|coupon|invite) )\bcode\b|\babha\b|passport|ओटीपी|ஓடிபி|ওটিপি|ఓటీపీ|ಒಟಿಪಿ|ઓટીપી|पासवर्ड|पिन(?![\s-]?कोड)/i;
   // "AccountNumber", "OTPCode", "otp1", "Bank account #", "Enter O T P" read as words; same copy as scanner.js
   const forSecretCheck = (s) => String(s || "").replace(/(?<=[a-z])(?=[A-Z\d])|(?<=[A-Z])(?=[A-Z][a-z]|\d)|(?<=\d)(?=[A-Za-z])/g, " ").replace(/[_\-.:]+/g, " ").replace(/#/g, " number ").replace(/\b([a-z])\s(?=[a-z]\b)/gi, "$1");
   // spaces squeezed after it: "account #" becomes "account  number", which the rule's single space would miss
@@ -64,6 +67,7 @@ function startAssistant() {
   partial.onclick = () => {
     sessionStorage.setItem("formsaathi.filled", JSON.stringify(entries()));
     sessionStorage.setItem("formsaathi.partial", "1");
+    carrySign();
     location.href = "/app/done";
   };
   extra.append(partial);
